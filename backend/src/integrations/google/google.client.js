@@ -1,0 +1,78 @@
+import { config } from "../../config/env.js";
+
+// Request only the fields used by our application
+const fields = [
+  "places.id",
+  "places.displayName",
+  "places.formattedAddress",
+  "places.primaryType",
+  "places.googleMapsUri",
+].join(",");
+
+export async function queryPlacesByName({ name }) {
+  try {
+    const response = await fetch(config.googlePlaces.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": config.googlePlaces.apiKey,
+        "X-Goog-FieldMask": fields,
+      },
+      body: JSON.stringify({
+        textQuery: name,
+        includedType: "cafe",
+        strictTypeFiltering: true,
+        pageSize: 20,
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    if (response.status === 401 || response.status === 403) {
+      throw Object.assign(new Error("Google Places access was denied."), {
+        status: 502,
+      });
+    }
+    if (response.status === 429 || response.status === 503) {
+      throw Object.assign(
+        new Error(
+          "Google Places is unavailable or its quota has been exceeded",
+        ),
+        {
+          status: 503,
+        },
+      );
+    }
+    if (response.status === 504) {
+      throw Object.assign(new Error("Google Places timed out."), {
+        status: 504,
+      });
+    }
+    if (!response.ok) {
+      throw Object.assign(
+        new Error(`Google Places returned HTTP ${response.status}.`),
+        { status: 502 },
+      );
+    }
+
+    const data = await response.json();
+    if (
+      !data ||
+      typeof data !== "object" ||
+      Array.isArray(data) ||
+      data.error ||
+      (data.places !== undefined && !Array.isArray(data.places))
+    ) {
+      throw Object.assign(
+        new Error("Google Places returned an invalid response."),
+        { status: 502 },
+      );
+    }
+    return data.places;
+  } catch (error) {
+    if ([502, 503, 504].includes(error.status)) throw error;
+    throw Object.assign(
+      new Error("Unable to retrieve places from Google Places."),
+      { status: 502 },
+    );
+  }
+}
