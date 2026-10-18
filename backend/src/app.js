@@ -10,13 +10,8 @@ app.use((req, res) => {
   res.status(404).json({ error: { message: 'Route not found.' } });
 });
 app.use((error, req, res, next) => {
-  const isExpectedError = [400, 502, 503, 504].includes(error.status);
-  const status = isExpectedError ? error.status
-    : error.type === 'entity.parse.failed' ? 400
-    : error.type === 'entity.too.large' ? 413 : 500;
-  const message = isExpectedError ? error.message
-    : status === 400 ? 'Invalid JSON body.'
-    : status === 413 ? 'Request body is too large.' : 'Internal server error.';
+  const status = error.status || 500;
+  const message = status === 500 ? 'Internal server error.' : error.message;
   res.status(status).json({ error: { message } });
 });
 

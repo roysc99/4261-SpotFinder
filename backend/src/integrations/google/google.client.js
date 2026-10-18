@@ -10,20 +10,37 @@ const fields = [
 ].join(",");
 
 export async function queryPlacesByName({ name }) {
+  return requestPlaces(config.googlePlaces.url, {
+    textQuery: name,
+    strictTypeFiltering: true,
+    pageSize: 20,
+  });
+}
+
+export async function queryNearbyPlaces({ latitude, longitude }) {
+  return requestPlaces(config.googlePlaces.nearbyUrl, {
+    includedPrimaryTypes: ["cafe", "coffee_shop", "library"],
+    maxResultCount: 20,
+    rankPreference: "DISTANCE",
+    locationRestriction: {
+      circle: {
+        center: { latitude, longitude },
+        radius: 10000,
+      },
+    },
+  });
+}
+
+async function requestPlaces(url, body) {
   try {
-    const response = await fetch(config.googlePlaces.url, {
+    const response = await fetch(url, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": config.googlePlaces.apiKey,
         "X-Goog-FieldMask": fields,
       },
-      body: JSON.stringify({
-        textQuery: name,
-        includedType: "cafe",
-        strictTypeFiltering: true,
-        pageSize: 20,
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
 
@@ -67,7 +84,7 @@ export async function queryPlacesByName({ name }) {
         { status: 502 },
       );
     }
-    return data.places;
+    return data.places || [];
   } catch (error) {
     if ([502, 503, 504].includes(error.status)) throw error;
     throw Object.assign(
