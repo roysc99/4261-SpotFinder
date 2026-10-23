@@ -1,29 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import { FlatList, Linking, Pressable, StyleSheet, TextInput } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
+import BusynessPrompt from '@/components/BusynessPrompt';
 import { Text, View, useThemeColor } from '@/components/Themed';
-
-type Visibility = 'public' | 'friends';
-
-type Place = {
-  id: string;
-  name: string;
-  location: string;
-  visibility: Visibility;
-  latitude: number;
-  longitude: number;
-};
-
-// Replace with your real data (state, API call, Supabase, etc.)
-const DATA: Place[] = [
-  { id: '1', name: 'Sunset Point', location: 'Atlanta, GA', visibility: 'public', latitude: 33.749, longitude: -84.388 },
-  { id: '2', name: 'Piedmont Park Meetup', location: 'Atlanta, GA', visibility: 'public', latitude: 33.7851, longitude: -84.3738 },
-  { id: '3', name: "Alex's Rooftop", location: 'Decatur, GA', visibility: 'friends', latitude: 33.7748, longitude: -84.2963 },
-  { id: '4', name: 'Coffee Spot', location: 'Midtown', visibility: 'public', latitude: 33.7838, longitude: -84.383 },
-  { id: '5', name: 'Game Night', location: 'Marietta, GA', visibility: 'friends', latitude: 33.9526, longitude: -84.5499 },
-  { id: '6', name: 'Beltline Walk', location: 'Old Fourth Ward', visibility: 'friends', latitude: 33.768, longitude: -84.373 },
-];
+import type { LocatedPlace, Place, Visibility } from '@/data/places';
+import { useBackendPlaces } from '@/hooks/useBackendPlaces';
+import { usePlaceLocations } from '@/hooks/usePlaceLocations';
+import { useUserLocation } from '@/hooks/useUserLocation';
+import { submitBusynessReport } from '@/lib/busynessApi';
+import { nearestWithin } from '@/lib/geo';
 
 const TABS: { key: Visibility; label: string }[] = [
   { key: 'public', label: 'Public' },
@@ -37,25 +23,60 @@ const INITIAL_REGION = {
   longitudeDelta: 0.25,
 };
 
+const AT_PLACE_RADIUS_METERS = 100;
+
+function formatCategory(category: string) {
+  const text = category.replace(/_/g, ' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function shortAddress(address: string) {
+  return address.split(',').slice(0, 2).join(',').trim();
+}
+
+function dedupe(places: Place[]) {
+  const seen = new Set<string>();
+  return places.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
+}
+
 export default function MapScreen() {
   const [tab, setTab] = useState<Visibility>('public');
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [handledIds, setHandledIds] = useState<string[]>([]);
 
   const mapRef = useRef<MapView>(null);
   const textColor = useThemeColor({}, 'text');
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return DATA.filter((p) => p.visibility === tab).filter(
-      (p) =>
-        q === '' ||
-        p.name.toLowerCase().includes(q) ||
-        p.location.toLowerCase().includes(q)
-    );
-  }, [tab, query]);
+  const { position, permission } = useUserLocation();
 
-  // Re-fit the map whenever the visible set of places changes
+  const { nearby, results, loading, error } = useBackendPlaces(position, query);
+
+  const allPlaces = useMemo(
+    () => dedupe([...nearby, ...(results ?? [])]),
+    [nearby, results]
+  );
+  const { places: located, error: coordsError } = usePlaceLocations(allPlaces);
+
+  const visible = useMemo(() => {
+    const ids = new Set((results ?? nearby).map((p) => p.id));
+    return located.filter((p) => ids.has(p.id));
+  }, [located, results, nearby]);
+
+  const filtered = useMemo(
+    () => visible.filter((p) => (p.visibility ?? 'public') === tab),
+    [visible, tab]
+  );
+
+  const atPlace = useMemo(() => {
+    const nearbyIds = new Set(nearby.map((p) => p.id));
+    return nearestWithin(
+      position,
+      located.filter((p) => nearbyIds.has(p.id)),
+      AT_PLACE_RADIUS_METERS
+    );
+  }, [position, located, nearby]);
+
   useEffect(() => {
     setSelectedId(null);
     if (filtered.length === 0) return;
@@ -68,7 +89,7 @@ export default function MapScreen() {
     );
   }, [filtered]);
 
-  const focusPlace = (place: Place) => {
+  const focusPlace = (place: LocatedPlace) => {
     setSelectedId(place.id);
     mapRef.current?.animateToRegion(
       {
@@ -81,25 +102,58 @@ export default function MapScreen() {
     );
   };
 
+  const showPrompt = atPlace !== null && !handledIds.includes(atPlace.id);
+
+  const emptyMessage = loading
+    ? 'Loading places...'
+    : (error ?? coordsError)
+      ? (error ?? coordsError)
+      : permission === 'denied' && query.trim() === ''
+        ? 'Allow location access to see places near you, or search by name.'
+        : query.trim() !== ''
+          ? `No ${tab} results for "${query.trim()}".`
+          : `No ${tab} places nearby.`;
+
   return (
     <View style={styles.container}>
       {/* Map (top) */}
-      <MapView
-        ref={mapRef}
-        style={styles.map}
-        initialRegion={INITIAL_REGION}
-      >
-        {filtered.map((place) => (
-          <Marker
-            key={place.id}
-            coordinate={{ latitude: place.latitude, longitude: place.longitude }}
-            title={place.name}
-            description={place.location}
-            pinColor={place.visibility === 'public' ? '#2f95dc' : '#2ecc71'}
-            onPress={() => setSelectedId(place.id)}
-          />
-        ))}
-      </MapView>
+      <View style={styles.mapWrap}>
+        <MapView
+          ref={mapRef}
+          style={styles.map}
+          initialRegion={INITIAL_REGION}
+          provider={PROVIDER_GOOGLE}
+          showsUserLocation
+        >
+          {filtered.map((place) => (
+            <Marker
+              key={place.id}
+              coordinate={{ latitude: place.latitude, longitude: place.longitude }}
+              title={place.name}
+              description={shortAddress(place.formattedAddress)}
+              pinColor={(place.visibility ?? 'public') === 'public' ? '#2f95dc' : '#2ecc71'}
+              onPress={() => setSelectedId(place.id)}
+              onCalloutPress={() => {
+                if (place.googleMapsUrl) Linking.openURL(place.googleMapsUrl);
+              }}
+            />
+          ))}
+        </MapView>
+
+        {showPrompt && atPlace && (
+          <View style={styles.promptWrap} pointerEvents="box-none">
+            <BusynessPrompt
+              placeName={atPlace.name}
+              onAnswer={(level) =>
+                submitBusynessReport(atPlace.id, level).catch((e) =>
+                  console.warn('Busyness report failed:', e.message)
+                )
+              }
+              onDismiss={() => setHandledIds((ids) => [...ids, atPlace.id])}
+            />
+          </View>
+        )}
+      </View>
 
       {/* Controls + table (bottom) */}
       <View style={styles.bottom}>
@@ -122,7 +176,7 @@ export default function MapScreen() {
 
         <TextInput
           style={[styles.search, { color: textColor }]}
-          placeholder={`Search ${tab}...`}
+          placeholder="Search places by name..."
           placeholderTextColor="#999"
           value={query}
           onChangeText={setQuery}
@@ -130,11 +184,12 @@ export default function MapScreen() {
           autoCapitalize="none"
           clearButtonMode="while-editing"
           returnKeyType="search"
+          maxLength={100}
         />
 
         <View style={[styles.row, styles.headerRow]}>
           <Text style={[styles.cell, styles.headerText]}>Name</Text>
-          <Text style={[styles.cell, styles.headerText]}>Location</Text>
+          <Text style={[styles.cell, styles.headerText]}>Address</Text>
         </View>
 
         <FlatList
@@ -147,13 +202,14 @@ export default function MapScreen() {
               onPress={() => focusPlace(item)}
               style={[styles.row, item.id === selectedId && styles.rowSelected]}
             >
-              <Text style={styles.cell}>{item.name}</Text>
-              <Text style={styles.cell}>{item.location}</Text>
+              <View style={styles.cell}>
+                <Text style={styles.placeName}>{item.name}</Text>
+                <Text style={styles.category}>{formatCategory(item.category)}</Text>
+              </View>
+              <Text style={styles.cell}>{shortAddress(item.formattedAddress)}</Text>
             </Pressable>
           )}
-          ListEmptyComponent={
-            <Text style={styles.empty}>No {tab} results found.</Text>
-          }
+          ListEmptyComponent={<Text style={styles.empty}>{emptyMessage}</Text>}
         />
       </View>
     </View>
@@ -164,8 +220,18 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
+  mapWrap: {
+    flex: 1,
+  },
   map: {
     flex: 1,
+  },
+  promptWrap: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    backgroundColor: 'transparent',
   },
   bottom: {
     flex: 1,
@@ -221,6 +287,15 @@ const styles = StyleSheet.create({
   },
   cell: {
     flex: 1,
+    backgroundColor: 'transparent',
+  },
+  placeName: {
+    fontWeight: '600',
+  },
+  category: {
+    fontSize: 12,
+    opacity: 0.6,
+    marginTop: 2,
   },
   empty: {
     textAlign: 'center',
