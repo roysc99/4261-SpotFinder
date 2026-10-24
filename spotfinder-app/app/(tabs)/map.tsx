@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Linking, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import BusynessPrompt from '@/components/BusynessPrompt';
@@ -122,7 +122,8 @@ export default function MapScreen() {
           ref={mapRef}
           style={styles.map}
           initialRegion={INITIAL_REGION}
-          provider={PROVIDER_GOOGLE}
+          // Expo Go on iOS only ships Apple Maps; Google Maps there needs a dev build
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           showsUserLocation
         >
           {filtered.map((place) => (
