@@ -13,23 +13,32 @@ const OPTIONS: { level: Busyness; color: string }[] = [
 
 type Props = {
   placeName: string;
-  onAnswer: (level: Busyness) => void;
+  onAnswer: (level: Busyness) => Promise<void>;
   onDismiss: () => void;
 };
 
 export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props) {
   const [thanked, setThanked] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Close the card shortly after the user answers
   useEffect(() => {
     if (!thanked) return;
     const timer = setTimeout(onDismiss, 1500);
     return () => clearTimeout(timer);
-  }, [thanked]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [thanked, onDismiss]);
 
-  const answer = (level: Busyness) => {
-    onAnswer(level);
-    setThanked(true);
+  const answer = async (level: Busyness) => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onAnswer(level);
+      setThanked(true);
+    } catch (error) {
+      console.warn('Busyness report failed:', error);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -45,11 +54,12 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
             {OPTIONS.map(({ level, color }) => (
               <Pressable
                 key={level}
-                onPress={() => answer(level)}
+                disabled={submitting}
+                onPress={() => void answer(level)}
                 style={({ pressed }) => [
                   styles.button,
                   { backgroundColor: color },
-                  pressed && styles.buttonPressed,
+                  (pressed || submitting) && styles.buttonPressed,
                 ]}
               >
                 <Text style={styles.buttonText}>{level}</Text>
@@ -57,7 +67,9 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
             ))}
           </View>
 
-          <Pressable onPress={onDismiss} hitSlop={8}>
+          {submitting && <Text style={styles.subtitle}>Sending report...</Text>}
+
+          <Pressable onPress={onDismiss} hitSlop={8} disabled={submitting}>
             <Text style={styles.dismiss}>Not now</Text>
           </Pressable>
         </>

@@ -1,11 +1,13 @@
+import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Linking, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import BusynessPrompt from '@/components/BusynessPrompt';
 import { Text, View, useThemeColor } from '@/components/Themed';
-import type { LocatedPlace, Place, Visibility } from '@/data/places';
+import type { Place, Visibility } from '@/data/places';
 import { useBackendPlaces } from '@/hooks/useBackendPlaces';
+import { usePlaceBusyness, type BusynessState } from '@/hooks/usePlaceBusyness';
 import { usePlaceLocations } from '@/hooks/usePlaceLocations';
 import { useUserLocation } from '@/hooks/useUserLocation';
 import { submitBusynessReport } from '@/lib/busynessApi';
@@ -39,10 +41,26 @@ function dedupe(places: Place[]) {
   return places.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
 }
 
+function busynessLabel(state: BusynessState | undefined) {
+  if (!state) return 'Loading busyness...';
+  if (state.status === 'error') return 'Busyness unavailable';
+  if (state.data.level === 'unknown') return 'No recent reports';
+  return formatCategory(state.data.level);
+}
+
+function busynessDetail(state: BusynessState | undefined) {
+  if (!state) return '';
+  if (state.status === 'error') return 'Pull down to retry';
+  const { reportCount, latestReportAt } = state.data;
+  const reports = `${reportCount} ${reportCount === 1 ? 'report' : 'reports'} in the last hour`;
+  return latestReportAt
+    ? `${reports} · Latest ${new Date(latestReportAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    : reports;
+}
+
 export default function MapScreen() {
   const [tab, setTab] = useState<Visibility>('public');
   const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [handledIds, setHandledIds] = useState<string[]>([]);
 
   const mapRef = useRef<MapView>(null);
@@ -67,6 +85,7 @@ export default function MapScreen() {
     () => visible.filter((p) => (p.visibility ?? 'public') === tab),
     [visible, tab]
   );
+  const { states: busyness, loading: loadingBusyness, refresh: refreshBusyness } = usePlaceBusyness(filtered);
 
   const atPlace = useMemo(() => {
     const nearbyIds = new Set(nearby.map((p) => p.id));
@@ -78,7 +97,6 @@ export default function MapScreen() {
   }, [position, located, nearby]);
 
   useEffect(() => {
-    setSelectedId(null);
     if (filtered.length === 0) return;
     mapRef.current?.fitToCoordinates(
       filtered.map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
@@ -89,17 +107,16 @@ export default function MapScreen() {
     );
   }, [filtered]);
 
-  const focusPlace = (place: LocatedPlace) => {
-    setSelectedId(place.id);
-    mapRef.current?.animateToRegion(
-      {
-        latitude: place.latitude,
-        longitude: place.longitude,
-        latitudeDelta: 0.02,
-        longitudeDelta: 0.02,
+  const openPlace = (place: Place) => {
+    router.push({
+      pathname: '/place/[id]',
+      params: {
+        id: place.id,
+        name: place.name,
+        category: place.category,
+        address: place.formattedAddress,
       },
-      400
-    );
+    });
   };
 
   const showPrompt = atPlace !== null && !handledIds.includes(atPlace.id);
@@ -131,12 +148,9 @@ export default function MapScreen() {
               key={place.id}
               coordinate={{ latitude: place.latitude, longitude: place.longitude }}
               title={place.name}
-              description={shortAddress(place.formattedAddress)}
+              description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id])}`}
               pinColor={(place.visibility ?? 'public') === 'public' ? '#2f95dc' : '#2ecc71'}
-              onPress={() => setSelectedId(place.id)}
-              onCalloutPress={() => {
-                if (place.googleMapsUrl) Linking.openURL(place.googleMapsUrl);
-              }}
+              onPress={() => openPlace(place)}
             />
           ))}
         </MapView>
@@ -144,12 +158,12 @@ export default function MapScreen() {
         {showPrompt && atPlace && (
           <View style={styles.promptWrap} pointerEvents="box-none">
             <BusynessPrompt
+              key={atPlace.id}
               placeName={atPlace.name}
-              onAnswer={(level) =>
-                submitBusynessReport(atPlace.id, level).catch((e) =>
-                  console.warn('Busyness report failed:', e.message)
-                )
-              }
+              onAnswer={async (level) => {
+                await submitBusynessReport(atPlace.id, level);
+                refreshBusyness();
+              }}
               onDismiss={() => setHandledIds((ids) => [...ids, atPlace.id])}
             />
           </View>
@@ -197,15 +211,21 @@ export default function MapScreen() {
           data={filtered}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
-          extraData={selectedId}
+          extraData={busyness}
+          refreshing={loadingBusyness}
+          onRefresh={refreshBusyness}
           renderItem={({ item }) => (
             <Pressable
-              onPress={() => focusPlace(item)}
-              style={[styles.row, item.id === selectedId && styles.rowSelected]}
+              onPress={() => openPlace(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`View details for ${item.name}`}
+              style={styles.row}
             >
               <View style={styles.cell}>
                 <Text style={styles.placeName}>{item.name}</Text>
                 <Text style={styles.category}>{formatCategory(item.category)}</Text>
+                <Text style={styles.busyness}>Busyness: {busynessLabel(busyness[item.id])}</Text>
+                <Text style={styles.category}>{busynessDetail(busyness[item.id])}</Text>
               </View>
               <Text style={styles.cell}>{shortAddress(item.formattedAddress)}</Text>
             </Pressable>
@@ -277,9 +297,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#888',
   },
-  rowSelected: {
-    backgroundColor: 'rgba(47,149,220,0.18)',
-  },
   headerRow: {
     borderBottomWidth: 2,
   },
@@ -297,6 +314,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     opacity: 0.6,
     marginTop: 2,
+  },
+  busyness: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginTop: 6,
   },
   empty: {
     textAlign: 'center',

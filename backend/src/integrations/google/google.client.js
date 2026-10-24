@@ -7,6 +7,7 @@ const fields = [
   "places.formattedAddress",
   "places.primaryType",
   "places.googleMapsUri",
+  "places.location",
 ].join(",");
 
 export async function queryPlacesByName({ name }) {

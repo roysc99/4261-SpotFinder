@@ -32,6 +32,8 @@ function formatPlaces(results) {
       category: place.primaryType || "cafe",
       formattedAddress: place.formattedAddress || null,
       googleMapsUrl: place.googleMapsUri || null,
+      latitude: place.location?.latitude ?? null,
+      longitude: place.location?.longitude ?? null,
     });
   }
   return [...places.values()];
