@@ -1,18 +1,38 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
-import { Platform, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
-import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { fonts, useTheme } from '@/constants/theme';
+
+function tabIcon(ios: string, material: string) {
+  return function TabIcon({ color }: { color: string }) {
+    return (
+      <SymbolView
+        name={{ ios: ios as any, android: material as any, web: material as any }}
+        tintColor={color}
+        size={26}
+      />
+    );
+  };
+}
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  useColorScheme(); // re-render on theme change
+  const c = useTheme();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
+        tabBarActiveTintColor: c.tint,
+        tabBarInactiveTintColor: c.tabIconDefault,
+        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
+        tabBarLabelStyle: { fontFamily: fonts.serif, fontSize: 11, },
+        headerStyle: { backgroundColor: c.background },
+        headerTitleStyle: { fontFamily: fonts.serif, fontSize: 20, color: c.text },
+        headerShadowVisible: false,
+        sceneStyle: { backgroundColor: c.background },
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),
@@ -21,25 +41,15 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Home',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
+          tabBarIcon: tabIcon('house', 'home'),
           headerRight: () => (
             <Link href="/modal" asChild>
               <Pressable style={{ marginRight: 15 }}>
                 {({ pressed }) => (
                   <SymbolView
                     name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-                    size={25}
-                    tintColor={Colors[colorScheme].text}
+                    size={24}
+                    tintColor={c.tint}
                     style={{ opacity: pressed ? 0.5 : 1 }}
                   />
                 )}
@@ -48,80 +58,13 @@ export default function TabLayout() {
           ),
         }}
       />
-      <Tabs.Screen
-        name="map"
-        options={{
-          title: 'Map',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="reviews"
-        options={{
-          title: 'Reviews',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'rate_review',
-                web: 'rate_review',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
-        }}
-      />
-
+      <Tabs.Screen name="map" options={{ title: 'Map', tabBarIcon: tabIcon('map', 'map') }} />
+      <Tabs.Screen name="reviews" options={{ title: 'Reviews', tabBarIcon: tabIcon('star', 'star') }} />
       <Tabs.Screen
         name="bookmarks"
-        options={{
-          title: 'Bookmarks',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'rate_review',
-                web: 'rate_review',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
-        }}
+        options={{ title: 'Bookmarks', tabBarIcon: tabIcon('bookmark', 'bookmark') }}
       />
-
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'rate_review',
-                web: 'rate_review',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
-        }}
-      />
-
+      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person', 'person') }} />
     </Tabs>
-
-
   );
 }

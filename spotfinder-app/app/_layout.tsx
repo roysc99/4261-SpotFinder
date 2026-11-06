@@ -1,3 +1,11 @@
+import {
+  Caveat_700Bold,
+} from "@expo-google-fonts/caveat";
+import {
+  Fraunces_400Regular,
+  Fraunces_400Regular_Italic,
+  Fraunces_700Bold,
+} from "@expo-google-fonts/fraunces";
 import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -5,6 +13,8 @@ import { useEffect } from "react";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
+import Colors from "@/constants/Colors";
+import { fonts } from "@/constants/theme";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -22,6 +32,10 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [loaded, error] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+    Fraunces_400Regular,
+    Fraunces_400Regular_Italic,
+    Fraunces_700Bold,
+    Caveat_700Bold,
   });
 
   // Expo Router uses Error Boundaries to catch errors in the navigation tree.
@@ -44,10 +58,33 @@ export default function RootLayout() {
 
 function RootLayoutNav() {
   const colorScheme = useColorScheme();
+  const isDark = colorScheme === "dark";
+  const c = isDark ? Colors.dark : Colors.light;
+  const base = isDark ? DarkTheme : DefaultTheme;
+
+  const theme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: c.tint,
+      background: c.background,
+      card: c.background,
+      text: c.text,
+      border: c.border,
+    },
+  };
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <ThemeProvider value={theme}>
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.background },
+          headerTintColor: c.tint,
+          headerTitleStyle: { fontFamily: fonts.serif, color: c.text },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.background },
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen
           name="place/[id]"

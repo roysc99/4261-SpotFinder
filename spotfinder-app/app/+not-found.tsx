@@ -2,16 +2,21 @@ import { Link, Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
+import { fonts, useTheme } from '@/constants/theme';
 
 export default function NotFoundScreen() {
+  const c = useTheme();
   return (
     <>
       <Stack.Screen options={{ title: 'Oops!' }} />
       <View style={styles.container}>
-        <Text style={styles.title}>This screen doesn't exist.</Text>
+        <Text style={styles.title}>This page isn't in the stacks.</Text>
+        <Text style={[styles.body, { color: c.muted }]}>
+          We couldn't find what you were looking for.
+        </Text>
 
         <Link href="/" style={styles.link}>
-          <Text style={styles.linkText}>Go to home screen!</Text>
+          <Text style={[styles.linkText, { color: c.tint }]}>Back to the front desk</Text>
         </Link>
       </View>
     </>
@@ -26,15 +31,20 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+    fontFamily: fonts.serif,
+    fontSize: 22,
+    textAlign: 'center',
+  },
+  body: {
+    marginTop: 8,
+    fontSize: 15,
   },
   link: {
-    marginTop: 15,
-    paddingVertical: 15,
+    marginTop: 18,
+    paddingVertical: 12,
   },
   linkText: {
-    fontSize: 14,
-    color: '#2e78b7',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });

@@ -1,7 +1,10 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, StyleSheet } from 'react-native';
 
-import { Text, View, useThemeColor } from '@/components/Themed';
+import SearchField from '@/components/SearchField';
+import Segmented from '@/components/Segmented';
+import { Text, View } from '@/components/Themed';
+import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
 type Visibility = 'public' | 'friends';
 
@@ -30,7 +33,8 @@ export default function HomeScreen() {
   const [tab, setTab] = useState<Visibility>('public');
   const [query, setQuery] = useState('');
 
-  const textColor = useThemeColor({}, 'text');
+  const c = useTheme();
+  const s = useMemo(() => makeStyles(c), [c]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -43,114 +47,86 @@ export default function HomeScreen() {
   }, [tab, query]);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.tabs}>
-        {TABS.map((t) => {
-          const active = t.key === tab;
-          return (
-            <Pressable
-              key={t.key}
-              onPress={() => setTab(t.key)}
-              style={[styles.tab, active && styles.tabActive]}
-            >
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                {t.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <TextInput
-        style={[styles.search, { color: textColor }]}
-        placeholder={`Search ${tab}...`}
-        placeholderTextColor="#999"
-        value={query}
-        onChangeText={setQuery}
-        autoCorrect={false}
-        autoCapitalize="none"
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-      />
-
-      <View style={[styles.row, styles.headerRow]}>
-        <Text style={[styles.cell, styles.headerText]}>Name</Text>
-        <Text style={[styles.cell, styles.headerText]}>Location</Text>
-      </View>
+    <View style={s.container}>
+      <Segmented options={TABS} value={tab} onChange={setTab} />
+      <SearchField placeholder={`Search ${tab}...`} value={query} onChangeText={setQuery} />
 
       <FlatList
         data={filtered}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
+        contentContainerStyle={s.list}
+        showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View style={styles.row}>
-            <Text style={styles.cell}>{item.name}</Text>
-            <Text style={styles.cell}>{item.location}</Text>
+          <View style={s.card}>
+            <View style={s.cardText}>
+              <Text style={s.name}>{item.name}</Text>
+              <Text style={s.location}>{item.location}</Text>
+            </View>
+            <View style={s.chip}>
+              <Text style={s.chipText}>{item.visibility === 'public' ? 'Public' : 'Friends'}</Text>
+            </View>
           </View>
         )}
-        ListEmptyComponent={
-          <Text style={styles.empty}>No {tab} results found.</Text>
-        }
+        ListEmptyComponent={<Text style={s.empty}>No {tab} results found.</Text>}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: 16,
-    paddingHorizontal: 16,
-  },
-  tabs: {
-    flexDirection: 'row',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#888',
-    overflow: 'hidden',
-    marginBottom: 12,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  tabActive: {
-    backgroundColor: '#2f95dc',
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  tabTextActive: {
-    color: '#fff',
-  },
-  search: {
-    height: 42,
-    borderWidth: 1,
-    borderColor: '#888',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    marginBottom: 12,
-  },
-  row: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#888',
-  },
-  headerRow: {
-    borderBottomWidth: 2,
-  },
-  headerText: {
-    fontWeight: 'bold',
-  },
-  cell: {
-    flex: 1,
-  },
-  empty: {
-    textAlign: 'center',
-    marginTop: 32,
-    opacity: 0.6,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      paddingTop: 8,
+      paddingHorizontal: 20,
+    },
+    list: {
+      gap: 12,
+      paddingBottom: 24,
+    },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: radius.md,
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      ...cardShadow,
+    },
+    cardText: {
+      flex: 1,
+      backgroundColor: 'transparent',
+      gap: 2,
+    },
+    name: {
+      fontFamily: fonts.serif,
+      fontSize: 18,
+    },
+    location: {
+      fontSize: 13,
+      color: c.muted,
+    },
+    chip: {
+      backgroundColor: c.chip,
+      borderRadius: 999,
+      paddingVertical: 4,
+      paddingHorizontal: 10,
+      marginLeft: 12,
+    },
+    chipText: {
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.4,
+      textTransform: 'uppercase',
+      color: c.forest,
+    },
+    empty: {
+      textAlign: 'center',
+      marginTop: 40,
+      fontFamily: fonts.serifItalic,
+      color: c.muted,
+    },
+  });

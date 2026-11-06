@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
+import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 import Avatar from '@/components/Avatar';
 import { Text, View } from '@/components/Themed';
+import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
 // Replace with real user data (auth session, API, Supabase, etc.)
 const USER = {
@@ -17,59 +19,68 @@ type MenuItemProps = {
   label: string;
   detail?: string;
   onPress: () => void;
+  s: ReturnType<typeof makeStyles>;
+  last?: boolean;
 };
 
-function MenuItem({ emoji, label, detail, onPress }: MenuItemProps) {
+function MenuItem({ emoji, label, detail, onPress, s, last }: MenuItemProps) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
+      style={({ pressed }) => [s.menuItem, last && s.menuItemLast, pressed && s.menuItemPressed]}
     >
-      <Text style={styles.menuIcon}>{emoji}</Text>
-      <Text style={styles.menuLabel}>{label}</Text>
-      {detail ? <Text style={styles.menuDetail}>{detail}</Text> : null}
-      <Text style={styles.chevron}>›</Text>
+      <View style={s.menuIconWrap}>
+        <Text style={s.menuIcon}>{emoji}</Text>
+      </View>
+      <Text style={s.menuLabel}>{label}</Text>
+      {detail ? <Text style={s.menuDetail}>{detail}</Text> : null}
+      <Text style={s.chevron}>›</Text>
     </Pressable>
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, s }: { value: number; label: string; s: ReturnType<typeof makeStyles> }) {
   return (
-    <View style={styles.stat}>
-      <Text style={styles.statValue}>{value}</Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={s.stat}>
+      <Text style={s.statValue}>{value}</Text>
+      <Text style={s.statLabel}>{label}</Text>
     </View>
   );
 }
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const c = useTheme();
+  const s = useMemo(() => makeStyles(c), [c]);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
+    <ScrollView contentContainerStyle={s.container} showsVerticalScrollIndicator={false}>
       {/* Header */}
-      <View style={styles.header}>
+      <View style={s.header}>
         <Avatar name={USER.name} size={96} />
-        <Text style={styles.name}>{USER.name}</Text>
-        <Text style={styles.username}>{USER.username}</Text>
+        <Text style={s.name}>{USER.name}</Text>
+        <Text style={s.username}>{USER.username}</Text>
       </View>
 
       {/* Metrics */}
-      <View style={styles.statsRow}>
-        <Stat value={USER.reviewsPublished} label="Reviews" />
-        <View style={styles.statDivider} />
-        <Stat value={USER.placesSaved} label="Places saved" />
+      <View style={s.statsRow}>
+        <Stat s={s} value={USER.reviewsPublished} label="Reviews" />
+        <View style={s.statDivider} />
+        <Stat s={s} value={USER.placesSaved} label="Places saved" />
       </View>
 
       {/* Submenus */}
-      <View style={styles.menu}>
+      <View style={s.menu}>
         <MenuItem
+          s={s}
           emoji="⭐"
           label="My Reviews"
           detail={String(USER.reviewsPublished)}
           onPress={() => router.push('/reviews')}
         />
         <MenuItem
+          s={s}
+          last
           emoji="👥"
           label="Friends"
           detail={String(USER.friends)}
@@ -80,83 +91,108 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    padding: 20,
-    alignItems: 'stretch',
-  },
-  header: {
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 24,
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginTop: 12,
-  },
-  username: {
-    fontSize: 14,
-    opacity: 0.6,
-    marginTop: 2,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    borderWidth: 1,
-    borderColor: 'rgba(136,136,136,0.4)',
-    borderRadius: 14,
-    paddingVertical: 16,
-    marginBottom: 24,
-  },
-  stat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statValue: {
-    fontSize: 24,
-    fontWeight: 'bold',
-  },
-  statLabel: {
-    fontSize: 13,
-    opacity: 0.6,
-    marginTop: 2,
-  },
-  statDivider: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: '#888',
-  },
-  menu: {
-    borderWidth: 1,
-    borderColor: 'rgba(136,136,136,0.4)',
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  menuItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(136,136,136,0.4)',
-  },
-  menuItemPressed: {
-    backgroundColor: 'rgba(47,149,220,0.12)',
-  },
-  menuIcon: {
-    width: 32,
-    fontSize: 20,
-  },
-  menuLabel: {
-    flex: 1,
-    fontSize: 16,
-  },
-  menuDetail: {
-    fontSize: 14,
-    opacity: 0.6,
-    marginRight: 10,
-  },
-  chevron: {
-    fontSize: 24,
-    opacity: 0.4,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    container: {
+      padding: 20,
+      alignItems: 'stretch',
+    },
+    header: {
+      alignItems: 'center',
+      marginTop: 12,
+      marginBottom: 24,
+      backgroundColor: 'transparent',
+    },
+    name: {
+      fontFamily: fonts.serif,
+      fontSize: 26,
+      marginTop: 14,
+    },
+    username: {
+      fontSize: 14,
+      color: c.muted,
+      marginTop: 2,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: radius.lg,
+      paddingVertical: 18,
+      marginBottom: 20,
+      ...cardShadow,
+    },
+    stat: {
+      flex: 1,
+      alignItems: 'center',
+      backgroundColor: 'transparent',
+    },
+    statValue: {
+      fontFamily: fonts.serif,
+      fontSize: 30,
+      color: c.tint,
+    },
+    statLabel: {
+      fontSize: 12,
+      letterSpacing: 0.5,
+      textTransform: 'uppercase',
+      color: c.muted,
+      marginTop: 2,
+    },
+    statDivider: {
+      width: StyleSheet.hairlineWidth,
+      backgroundColor: c.border,
+    },
+    menu: {
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: radius.lg,
+      overflow: 'hidden',
+    },
+    menuItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 14,
+      paddingHorizontal: 16,
+      backgroundColor: c.surface,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    menuItemLast: {
+      borderBottomWidth: 0,
+    },
+    menuItemPressed: {
+      backgroundColor: c.chip,
+    },
+    menuIconWrap: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      backgroundColor: c.chip,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 12,
+    },
+    menuIcon: {
+      fontSize: 17,
+    },
+    menuLabel: {
+      flex: 1,
+      fontFamily: fonts.serifRegular,
+      fontSize: 17,
+      backgroundColor: 'transparent',
+    },
+    menuDetail: {
+      fontSize: 14,
+      color: c.muted,
+      marginRight: 10,
+      backgroundColor: 'transparent',
+    },
+    chevron: {
+      fontSize: 24,
+      color: c.muted,
+      backgroundColor: 'transparent',
+    },
+  });

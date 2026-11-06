@@ -28,12 +28,13 @@ export default function Root({ children }: { children: ReactNode }) {
   );
 }
 
+// Matches the "paper" / dark-ink backgrounds in constants/Colors.ts
 const responsiveBackground = `
 body {
-  background-color: #fff;
+  background-color: #F6F0E4;
 }
 @media (prefers-color-scheme: dark) {
   body {
-    background-color: #000;
+    background-color: #1C1A17;
   }
 }`;

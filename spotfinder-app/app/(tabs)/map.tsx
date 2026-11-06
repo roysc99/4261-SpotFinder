@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, TextInput } from 'react-native';
+import { FlatList, Platform, Pressable, StyleSheet } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 
 import BusynessPrompt from '@/components/BusynessPrompt';
-import { Text, View, useThemeColor } from '@/components/Themed';
+import SearchField from '@/components/SearchField';
+import Segmented from '@/components/Segmented';
+import { Text, View } from '@/components/Themed';
+import { fonts, radius, useTheme, type Palette } from '@/constants/theme';
 import type { Place, Visibility } from '@/data/places';
 import { useBackendPlaces } from '@/hooks/useBackendPlaces';
 import { usePlaceBusyness, type BusynessState } from '@/hooks/usePlaceBusyness';
@@ -58,13 +61,28 @@ function busynessDetail(state: BusynessState | undefined) {
     : reports;
 }
 
+function busynessColor(state: BusynessState | undefined, c: Palette) {
+  if (!state || state.status === 'error') return c.muted;
+  switch (state.data.level) {
+    case 'quiet':
+      return c.forest;
+    case 'moderate':
+      return c.gold;
+    case 'busy':
+      return c.danger;
+    default:
+      return c.muted;
+  }
+}
+
 export default function MapScreen() {
   const [tab, setTab] = useState<Visibility>('public');
   const [query, setQuery] = useState('');
   const [handledIds, setHandledIds] = useState<string[]>([]);
 
   const mapRef = useRef<MapView>(null);
-  const textColor = useThemeColor({}, 'text');
+  const c = useTheme();
+  const s = useMemo(() => makeStyles(c), [c]);
 
   const { position, permission } = useUserLocation();
 
@@ -132,12 +150,12 @@ export default function MapScreen() {
           : `No ${tab} places nearby.`;
 
   return (
-    <View style={styles.container}>
+    <View style={s.container}>
       {/* Map (top) */}
-      <View style={styles.mapWrap}>
+      <View style={s.mapWrap}>
         <MapView
           ref={mapRef}
-          style={styles.map}
+          style={s.map}
           initialRegion={INITIAL_REGION}
           // Expo Go on iOS only ships Apple Maps; Google Maps there needs a dev build
           provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
@@ -149,14 +167,14 @@ export default function MapScreen() {
               coordinate={{ latitude: place.latitude, longitude: place.longitude }}
               title={place.name}
               description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id])}`}
-              pinColor={(place.visibility ?? 'public') === 'public' ? '#2f95dc' : '#2ecc71'}
+              pinColor={(place.visibility ?? 'public') === 'public' ? c.tint : c.forest}
               onPress={() => openPlace(place)}
             />
           ))}
         </MapView>
 
         {showPrompt && atPlace && (
-          <View style={styles.promptWrap} pointerEvents="box-none">
+          <View style={s.promptWrap} pointerEvents="box-none">
             <BusynessPrompt
               key={atPlace.id}
               placeName={atPlace.name}
@@ -170,42 +188,16 @@ export default function MapScreen() {
         )}
       </View>
 
-      {/* Controls + table (bottom) */}
-      <View style={styles.bottom}>
-        <View style={styles.tabs}>
-          {TABS.map((t) => {
-            const active = t.key === tab;
-            return (
-              <Pressable
-                key={t.key}
-                onPress={() => setTab(t.key)}
-                style={[styles.tab, active && styles.tabActive]}
-              >
-                <Text style={[styles.tabText, active && styles.tabTextActive]}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {/* Controls + list (bottom sheet look) */}
+      <View style={s.bottom}>
+        <Segmented options={TABS} value={tab} onChange={setTab} />
 
-        <TextInput
-          style={[styles.search, { color: textColor }]}
+        <SearchField
           placeholder="Search places by name..."
-          placeholderTextColor="#999"
           value={query}
           onChangeText={setQuery}
-          autoCorrect={false}
-          autoCapitalize="none"
-          clearButtonMode="while-editing"
-          returnKeyType="search"
           maxLength={100}
         />
-
-        <View style={[styles.row, styles.headerRow]}>
-          <Text style={[styles.cell, styles.headerText]}>Name</Text>
-          <Text style={[styles.cell, styles.headerText]}>Address</Text>
-        </View>
 
         <FlatList
           data={filtered}
@@ -214,115 +206,123 @@ export default function MapScreen() {
           extraData={busyness}
           refreshing={loadingBusyness}
           onRefresh={refreshBusyness}
+          contentContainerStyle={s.list}
+          showsVerticalScrollIndicator={false}
           renderItem={({ item }) => (
             <Pressable
               onPress={() => openPlace(item)}
               accessibilityRole="button"
               accessibilityLabel={`View details for ${item.name}`}
-              style={styles.row}
+              style={({ pressed }) => [s.card, pressed && s.cardPressed]}
             >
-              <View style={styles.cell}>
-                <Text style={styles.placeName}>{item.name}</Text>
-                <Text style={styles.category}>{formatCategory(item.category)}</Text>
-                <Text style={styles.busyness}>Busyness: {busynessLabel(busyness[item.id])}</Text>
-                <Text style={styles.category}>{busynessDetail(busyness[item.id])}</Text>
+              <View style={s.cardMain}>
+                <Text style={s.placeName}>{item.name}</Text>
+                <Text style={s.category}>{formatCategory(item.category)}</Text>
+                <View style={s.busyRow}>
+                  <View style={[s.dot, { backgroundColor: busynessColor(busyness[item.id], c) }]} />
+                  <Text style={s.busyness}>{busynessLabel(busyness[item.id])}</Text>
+                </View>
+                <Text style={s.detail}>{busynessDetail(busyness[item.id])}</Text>
               </View>
-              <Text style={styles.cell}>{shortAddress(item.formattedAddress)}</Text>
+              <Text style={s.address}>{shortAddress(item.formattedAddress)}</Text>
             </Pressable>
           )}
-          ListEmptyComponent={<Text style={styles.empty}>{emptyMessage}</Text>}
+          ListEmptyComponent={<Text style={s.empty}>{emptyMessage}</Text>}
         />
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  mapWrap: {
-    flex: 1,
-  },
-  map: {
-    flex: 1,
-  },
-  promptWrap: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
-    backgroundColor: 'transparent',
-  },
-  bottom: {
-    flex: 1,
-    paddingTop: 12,
-    paddingHorizontal: 16,
-  },
-  tabs: {
-    flexDirection: 'row',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#888',
-    overflow: 'hidden',
-    marginBottom: 10,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  tabActive: {
-    backgroundColor: '#2f95dc',
-  },
-  tabText: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  tabTextActive: {
-    color: '#fff',
-  },
-  search: {
-    height: 42,
-    borderWidth: 1,
-    borderColor: '#888',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    marginBottom: 10,
-  },
-  row: {
-    flexDirection: 'row',
-    paddingVertical: 12,
-    paddingHorizontal: 4,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#888',
-  },
-  headerRow: {
-    borderBottomWidth: 2,
-  },
-  headerText: {
-    fontWeight: 'bold',
-  },
-  cell: {
-    flex: 1,
-    backgroundColor: 'transparent',
-  },
-  placeName: {
-    fontWeight: '600',
-  },
-  category: {
-    fontSize: 12,
-    opacity: 0.6,
-    marginTop: 2,
-  },
-  busyness: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 6,
-  },
-  empty: {
-    textAlign: 'center',
-    marginTop: 32,
-    opacity: 0.6,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+    },
+    mapWrap: {
+      flex: 1,
+    },
+    map: {
+      flex: 1,
+    },
+    promptWrap: {
+      position: 'absolute',
+      left: 12,
+      right: 12,
+      bottom: 32,
+      backgroundColor: 'transparent',
+    },
+    bottom: {
+      flex: 1,
+      marginTop: -20,
+      paddingTop: 14,
+      paddingHorizontal: 20,
+      backgroundColor: c.background,
+      borderTopLeftRadius: 22,
+      borderTopRightRadius: 22,
+      borderTopWidth: 1,
+      borderColor: c.border,
+    },
+    list: {
+      gap: 10,
+      paddingBottom: 20,
+    },
+    card: {
+      flexDirection: 'row',
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: radius.md,
+      padding: 14,
+      gap: 12,
+    },
+    cardPressed: {
+      backgroundColor: c.chip,
+    },
+    cardMain: {
+      flex: 1.5,
+      backgroundColor: 'transparent',
+    },
+    placeName: {
+      fontFamily: fonts.serif,
+      fontSize: 17,
+    },
+    category: {
+      fontSize: 12,
+      color: c.muted,
+      marginTop: 2,
+    },
+    busyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 8,
+      backgroundColor: 'transparent',
+    },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    busyness: {
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    detail: {
+      fontSize: 12,
+      color: c.muted,
+      marginTop: 2,
+    },
+    address: {
+      flex: 1,
+      fontSize: 12,
+      color: c.muted,
+      textAlign: 'right',
+    },
+    empty: {
+      textAlign: 'center',
+      marginTop: 32,
+      fontFamily: fonts.serifItalic,
+      color: c.muted,
+    },
+  });

@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
+import { fonts, useTheme, type Palette } from '@/constants/theme';
 
 type AvatarProps = {
   name: string;
@@ -16,7 +18,11 @@ function getInitials(name: string) {
     .join('');
 }
 
+// Monogram style: serif initials on a parchment disc with a thin ring.
 export default function Avatar({ name, size = 44 }: AvatarProps) {
+  const c = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+
   return (
     <View
       style={[
@@ -24,20 +30,25 @@ export default function Avatar({ name, size = 44 }: AvatarProps) {
         { width: size, height: size, borderRadius: size / 2 },
       ]}
     >
-      <Text style={[styles.initials, { fontSize: size * 0.4 }]}>
+      <Text style={[styles.initials, { fontSize: size * 0.38 }]}>
         {getInitials(name)}
       </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  circle: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(47,149,220,0.25)',
-  },
-  initials: {
-    fontWeight: 'bold',
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    circle: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.chip,
+      borderWidth: 1.5,
+      borderColor: c.tint,
+    },
+    initials: {
+      fontFamily: fonts.serif,
+      color: c.tint,
+      backgroundColor: 'transparent',
+    },
+  });

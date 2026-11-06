@@ -1,15 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 
 import { Text, View } from '@/components/Themed';
+import { fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
 export type Busyness = 'QUIET' | 'MODERATE' | 'BUSY';
-
-const OPTIONS: { level: Busyness; color: string }[] = [
-  { level: 'QUIET', color: '#2ecc71' },
-  { level: 'MODERATE', color: '#f5a623' },
-  { level: 'BUSY', color: '#e74c3c' },
-];
 
 type Props = {
   placeName: string;
@@ -20,6 +15,14 @@ type Props = {
 export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props) {
   const [thanked, setThanked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const c = useTheme();
+  const styles = useMemo(() => makeStyles(c), [c]);
+  const options: { level: Busyness; color: string }[] = [
+    { level: 'QUIET', color: c.forest },
+    { level: 'MODERATE', color: c.gold },
+    { level: 'BUSY', color: c.danger },
+  ];
 
   // Close the card shortly after the user answers
   useEffect(() => {
@@ -51,7 +54,7 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
           <Text style={styles.subtitle}>How busy is it right now?</Text>
 
           <View style={styles.buttons}>
-            {OPTIONS.map(({ level, color }) => (
+            {options.map(({ level, color }) => (
               <Pressable
                 key={level}
                 disabled={submitting}
@@ -78,58 +81,65 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    borderRadius: 16,
-    padding: 16,
-    alignItems: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: 'rgba(136,136,136,0.4)',
-    shadowColor: '#000',
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 6,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  subtitle: {
-    fontSize: 14,
-    opacity: 0.7,
-    marginBottom: 6,
-  },
-  buttons: {
-    flexDirection: 'row',
-    gap: 8,
-    alignSelf: 'stretch',
-    backgroundColor: 'transparent',
-  },
-  button: {
-    flex: 1,
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-  },
-  buttonPressed: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
-  dismiss: {
-    fontSize: 13,
-    opacity: 0.6,
-    marginTop: 6,
-  },
-  thanks: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    paddingVertical: 12,
-  },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: radius.lg,
+      padding: 16,
+      alignItems: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderColor: c.border,
+      shadowColor: '#3b2f1e',
+      shadowOpacity: 0.18,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 3 },
+      elevation: 6,
+    },
+    title: {
+      fontFamily: fonts.serif,
+      fontSize: 17,
+      textAlign: 'center',
+      backgroundColor: 'transparent',
+    },
+    subtitle: {
+      fontSize: 14,
+      color: c.muted,
+      marginBottom: 6,
+      backgroundColor: 'transparent',
+    },
+    buttons: {
+      flexDirection: 'row',
+      gap: 8,
+      alignSelf: 'stretch',
+      backgroundColor: 'transparent',
+    },
+    button: {
+      flex: 1,
+      paddingVertical: 12,
+      borderRadius: radius.sm,
+      alignItems: 'center',
+    },
+    buttonPressed: {
+      opacity: 0.7,
+    },
+    buttonText: {
+      color: c.onTint,
+      fontWeight: 'bold',
+      fontSize: 12,
+      letterSpacing: 0.8,
+    },
+    dismiss: {
+      fontSize: 13,
+      color: c.muted,
+      marginTop: 6,
+      backgroundColor: 'transparent',
+    },
+    thanks: {
+      fontFamily: fonts.serif,
+      fontSize: 18,
+      paddingVertical: 12,
+      backgroundColor: 'transparent',
+    },
+  });

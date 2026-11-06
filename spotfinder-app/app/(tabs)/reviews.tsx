@@ -1,7 +1,10 @@
 import { Stack } from 'expo-router';
+import { useMemo } from 'react';
 import { FlatList, StyleSheet } from 'react-native';
 
+import Stars from '@/components/Stars';
 import { Text, View } from '@/components/Themed';
+import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
 type Review = {
   id: string;
@@ -36,69 +39,76 @@ const REVIEWS: Review[] = [
 ];
 
 export default function ReviewsScreen() {
+  const c = useTheme();
+  const s = useMemo(() => makeStyles(c), [c]);
+
   return (
     <>
       <Stack.Screen options={{ title: 'My Reviews' }} />
       <FlatList
         data={REVIEWS}
         keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={s.list}
+        showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.place}>{item.placeName}</Text>
-              <Text style={styles.date}>{item.date}</Text>
+          <View style={s.card}>
+            <View style={s.cardHeader}>
+              <Text style={s.place}>{item.placeName}</Text>
+              <Text style={s.date}>{item.date}</Text>
             </View>
-            <Text style={styles.stars}>
-              {'★'.repeat(item.rating)}
-              {'☆'.repeat(5 - item.rating)}
-            </Text>
-            <Text style={styles.body}>{item.text}</Text>
+            <Stars rating={item.rating} />
+            <Text style={s.body}>{item.text}</Text>
           </View>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>You haven't published any reviews yet.</Text>}
+        ListEmptyComponent={<Text style={s.empty}>You haven't published any reviews yet.</Text>}
       />
     </>
   );
 }
 
-const styles = StyleSheet.create({
-  list: {
-    padding: 16,
-    gap: 12,
-  },
-  card: {
-    borderWidth: 1,
-    borderColor: 'rgba(136,136,136,0.4)',
-    borderRadius: 14,
-    padding: 14,
-    gap: 6,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  place: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    flexShrink: 1,
-  },
-  date: {
-    fontSize: 12,
-    opacity: 0.6,
-  },
-  stars: {
-    fontSize: 16,
-    color: '#f5a623',
-  },
-  body: {
-    fontSize: 14,
-    opacity: 0.85,
-  },
-  empty: {
-    textAlign: 'center',
-    marginTop: 40,
-    opacity: 0.6,
-  },
-});
+// Styled like a margin note: a burgundy rule down the left edge of a paper card.
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    list: {
+      padding: 20,
+      gap: 14,
+    },
+    card: {
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderLeftWidth: 4,
+      borderLeftColor: c.tint,
+      borderRadius: radius.md,
+      padding: 16,
+      gap: 8,
+      ...cardShadow,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
+      backgroundColor: 'transparent',
+    },
+    place: {
+      fontFamily: fonts.serif,
+      fontSize: 18,
+      flexShrink: 1,
+    },
+    date: {
+      fontSize: 12,
+      color: c.muted,
+      marginLeft: 8,
+    },
+    body: {
+      fontFamily: fonts.serifRegular,
+      fontSize: 15,
+      lineHeight: 22,
+    },
+    empty: {
+      textAlign: 'center',
+      marginTop: 40,
+      fontFamily: fonts.serifItalic,
+      color: c.muted,
+    },
+  });

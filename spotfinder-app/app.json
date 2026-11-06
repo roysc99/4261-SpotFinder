@@ -41,7 +41,8 @@
           "androidGoogleMapsApiKey": "AIzaSyBv3AkSAcea",
           "iosGoogleMapsApiKey": "AIzaSyBv3AkSAcea"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

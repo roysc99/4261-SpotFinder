@@ -1,16 +1,10 @@
 import { Link, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet } from "react-native";
 
-import { Text, View, useThemeColor } from "@/components/Themed";
+import { Text, View } from "@/components/Themed";
+import { cardShadow, fonts, radius, useTheme, type Palette } from "@/constants/theme";
 import { usePlaceBusyness } from "@/hooks/usePlaceBusyness";
-
-const LEVELS = {
-  quiet: { label: "Quiet", color: "#2ecc71" },
-  moderate: { label: "Moderate", color: "#f5a623" },
-  busy: { label: "Busy", color: "#e74c3c" },
-  unknown: { label: "No recent reports", color: "#888" },
-};
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -30,8 +24,16 @@ export default function PlaceDetailsScreen() {
   const { states, loading, refresh } = usePlaceBusyness(id ? [{ id }] : []);
   const state = id ? states[id] : undefined;
   const summary = state?.status === "ready" ? state.data : undefined;
+
+  const c = useTheme();
+  const s = useMemo(() => makeStyles(c), [c]);
+  const LEVELS = {
+    quiet: { label: "Quiet", color: c.forest },
+    moderate: { label: "Moderate", color: c.gold },
+    busy: { label: "Busy", color: c.danger },
+    unknown: { label: "No recent reports", color: c.muted },
+  };
   const level = summary ? LEVELS[summary.level] : undefined;
-  const backgroundColor = useThemeColor({}, "background");
   const [mapError, setMapError] = useState(false);
 
   const openMaps = async () => {
@@ -48,8 +50,9 @@ export default function PlaceDetailsScreen() {
 
   return (
     <ScrollView
-      style={{ backgroundColor }}
-      contentContainerStyle={styles.container}
+      style={{ backgroundColor: c.background }}
+      contentContainerStyle={s.container}
+      showsVerticalScrollIndicator={false}
     >
       <Stack.Screen
         options={{
@@ -59,39 +62,38 @@ export default function PlaceDetailsScreen() {
         }}
       />
       {!id ? (
-        <View style={styles.card}>
+        <View style={s.card}>
           <Text>No place selected.</Text>
-          <Link href="/(tabs)/map">Return</Link>
+          <Link href="/(tabs)/map" style={s.link}>Return</Link>
         </View>
       ) : (
         <>
-          <View style={styles.heading}>
-            <Text style={styles.category}>{category}</Text>
-            <Text style={styles.name}>{name}</Text>
-            <Text style={styles.address}>
+          <View style={s.heading}>
+            <Text style={s.category}>{category}</Text>
+            <Text style={s.name}>{name}</Text>
+            <View style={s.rule} />
+            <Text style={s.address}>
               {address || "Address unavailable"}
             </Text>
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Current busyness</Text>
-            <Text style={styles.caption}>
+          <View style={s.card}>
+            <Text style={s.sectionTitle}>Current busyness</Text>
+            <Text style={s.caption}>
               Based on community reports from the last hour.
             </Text>
 
-            {!state && <Text style={styles.status}>Loading busyness...</Text>}
+            {!state && <Text style={s.status}>Loading busyness...</Text>}
             {state?.status === "error" && (
-              <Text style={styles.status}>
+              <Text style={s.status}>
                 Busyness is unavailable. Tap refresh to try again.
               </Text>
             )}
             {summary && level && (
               <>
-                <View style={[styles.badge, { borderColor: level.color }]}>
-                  <View
-                    style={[styles.dot, { backgroundColor: level.color }]}
-                  />
-                  <Text style={styles.level}>{level.label}</Text>
+                <View style={[s.badge, { borderColor: level.color }]}>
+                  <View style={[s.dot, { backgroundColor: level.color }]} />
+                  <Text style={s.level}>{level.label}</Text>
                 </View>
                 <Text>
                   {summary.reportCount}{" "}
@@ -99,13 +101,13 @@ export default function PlaceDetailsScreen() {
                   hour
                 </Text>
                 {summary.latestReportAt && (
-                  <Text style={styles.caption}>
+                  <Text style={s.caption}>
                     Latest report:{" "}
                     {new Date(summary.latestReportAt).toLocaleString()}
                   </Text>
                 )}
                 {summary.level === "unknown" && (
-                  <Text style={styles.caption}>
+                  <Text style={s.caption}>
                     There aren’t enough recent reports to show how busy this
                     place is.
                   </Text>
@@ -118,11 +120,11 @@ export default function PlaceDetailsScreen() {
               onPress={refresh}
               disabled={loading}
               style={({ pressed }) => [
-                styles.button,
-                (pressed || loading) && styles.dimmed,
+                s.buttonOutline,
+                (pressed || loading) && s.dimmed,
               ]}
             >
-              <Text style={styles.buttonText}>
+              <Text style={s.buttonOutlineText}>
                 {loading ? "Refreshing..." : "Refresh busyness"}
               </Text>
             </Pressable>
@@ -131,12 +133,12 @@ export default function PlaceDetailsScreen() {
           <Pressable
             accessibilityRole="link"
             onPress={() => void openMaps()}
-            style={({ pressed }) => [styles.button, pressed && styles.dimmed]}
+            style={({ pressed }) => [s.button, pressed && s.dimmed]}
           >
-            <Text style={styles.buttonText}>Open in Google Maps</Text>
+            <Text style={s.buttonText}>Open in Google Maps</Text>
           </Pressable>
           {mapError && (
-            <Text>Could not open Google Maps. Please try again.</Text>
+            <Text style={s.caption}>Could not open Google Maps. Please try again.</Text>
           )}
         </>
       )}
@@ -144,40 +146,65 @@ export default function PlaceDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: { padding: 20, gap: 24, paddingBottom: 40 },
-  heading: { gap: 8 },
-  category: { fontSize: 14, textTransform: "capitalize", opacity: 0.65 },
-  name: { fontSize: 28, fontWeight: "bold" },
-  address: { fontSize: 16, lineHeight: 24 },
-  card: {
-    borderWidth: 1,
-    borderColor: "#888",
-    borderRadius: 16,
-    padding: 18,
-    gap: 14,
-  },
-  sectionTitle: { fontSize: 20, fontWeight: "600" },
-  caption: { fontSize: 14, lineHeight: 21, opacity: 0.7 },
-  status: { paddingVertical: 12 },
-  badge: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    borderWidth: 1,
-    borderRadius: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  level: { fontSize: 18, fontWeight: "600" },
-  button: {
-    backgroundColor: "#2377b0",
-    borderRadius: 10,
-    padding: 14,
-    alignItems: "center",
-  },
-  buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  dimmed: { opacity: 0.55 },
-});
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    container: { padding: 20, gap: 22, paddingBottom: 40 },
+    heading: { gap: 6, backgroundColor: "transparent" },
+    category: {
+      fontFamily: fonts.hand,
+      fontSize: 24,
+      color: c.forest,
+    },
+    name: { fontFamily: fonts.serif, fontSize: 32, lineHeight: 38, },
+    rule: {
+      height: 3,
+      width: 48,
+      borderRadius: 2,
+      backgroundColor: c.highlight,
+      marginVertical: 6,
+    },
+    address: { fontSize: 15, lineHeight: 22, color: c.muted },
+    card: {
+      backgroundColor: c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      borderRadius: radius.lg,
+      padding: 18,
+      gap: 12,
+      ...cardShadow,
+    },
+    sectionTitle: { fontFamily: fonts.serif, fontSize: 21, },
+    caption: { fontSize: 14, lineHeight: 21, color: c.muted },
+    status: { paddingVertical: 12 },
+    link: { color: c.tint, fontWeight: "600" },
+    badge: {
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      borderWidth: 1.5,
+      borderRadius: 999,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      backgroundColor: "transparent",
+    },
+    dot: { width: 10, height: 10, borderRadius: 5 },
+    level: { fontFamily: fonts.serif, fontSize: 18, backgroundColor: "transparent" },
+    button: {
+      backgroundColor: c.tint,
+      borderRadius: radius.md,
+      padding: 15,
+      alignItems: "center",
+    },
+    buttonText: { color: c.onTint, fontSize: 16, fontWeight: "700" },
+    buttonOutline: {
+      borderWidth: 1.5,
+      borderColor: c.tint,
+      borderRadius: radius.md,
+      padding: 13,
+      alignItems: "center",
+      marginTop: 4,
+    },
+    buttonOutlineText: { color: c.tint, fontSize: 15, fontWeight: "700" },
+    dimmed: { opacity: 0.55 },
+  });
