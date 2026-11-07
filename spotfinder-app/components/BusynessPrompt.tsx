@@ -15,6 +15,7 @@ type Props = {
 export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props) {
   const [thanked, setThanked] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const c = useTheme();
   const styles = useMemo(() => makeStyles(c), [c]);
@@ -34,11 +35,12 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
   const answer = async (level: Busyness) => {
     if (submitting) return;
     setSubmitting(true);
+    setError(null);
     try {
       await onAnswer(level);
       setThanked(true);
     } catch (error) {
-      console.warn('Busyness report failed:', error);
+      setError(error instanceof Error ? error.message : 'Could not send your report. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -71,6 +73,7 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
           </View>
 
           {submitting && <Text style={styles.subtitle}>Sending report...</Text>}
+          {error && <Text accessibilityRole="alert" style={[styles.subtitle, { color: c.danger }]}>{error}</Text>}
 
           <Pressable onPress={onDismiss} hitSlop={8} disabled={submitting}>
             <Text style={styles.dismiss}>Not now</Text>

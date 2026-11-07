@@ -4,6 +4,14 @@ import apiRouter from './routes/index.js';
 const app = express();
 
 app.disable('x-powered-by');
+// The Expo web client uses the same bearer session as the mobile app.
+app.use((req, res, next) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  next();
+});
 app.use(express.json());
 app.use('/api', apiRouter);
 app.use((req, res) => {

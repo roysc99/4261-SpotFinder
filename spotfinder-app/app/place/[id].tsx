@@ -5,6 +5,7 @@ import { Linking, Pressable, ScrollView, StyleSheet } from "react-native";
 import { Text, View } from "@/components/Themed";
 import { cardShadow, fonts, radius, useTheme, type Palette } from "@/constants/theme";
 import { usePlaceBusyness } from "@/hooks/usePlaceBusyness";
+import PlaceAccountActions from "@/components/PlaceAccountActions";
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -140,6 +141,7 @@ export default function PlaceDetailsScreen() {
           {mapError && (
             <Text style={s.caption}>Could not open Google Maps. Please try again.</Text>
           )}
+          <PlaceAccountActions key={id} placeId={id} placeName={name} category={category} address={address || ''} />
         </>
       )}
     </ScrollView>

@@ -1,6 +1,5 @@
 import type { Place } from '@/data/places';
-
-const API_URL = process.env.EXPO_PUBLIC_API_URL;
+import { apiRequest } from './api';
 
 function normalizePlace(raw: any): Place {
   const lat = raw.latitude ?? raw.location?.latitude;
@@ -18,25 +17,11 @@ function normalizePlace(raw: any): Place {
 }
 
 async function get(path: string, params: Record<string, string>): Promise<any[]> {
-  if (!API_URL) {
-    throw new Error('Missing EXPO_PUBLIC_API_URL in your .env file.');
-  }
   const query = Object.entries(params)
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
     .join('&');
 
-  const res = await fetch(`${API_URL}/api/places/${path}?${query}`);
-  if (!res.ok) {
-    let message = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      message = body?.error?.message ?? message;
-    } catch {
-    }
-    throw new Error(message);
-  }
-  const json = await res.json();
-  return json.data ?? [];
+  return apiRequest<any[]>(`/places/${path}?${query}`);
 }
 
 export async function fetchNearbyPlaces(latitude: number, longitude: number) {

@@ -10,11 +10,13 @@ import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
+import { ActivityIndicator, View } from "react-native";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import Colors from "@/constants/Colors";
 import { fonts } from "@/constants/theme";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -53,10 +55,15 @@ export default function RootLayout() {
     return null;
   }
 
-  return <RootLayoutNav />;
+  return (
+    <AuthProvider>
+      <RootLayoutNav />
+    </AuthProvider>
+  );
 }
 
 function RootLayoutNav() {
+  const { user, loading } = useAuth();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const c = isDark ? Colors.dark : Colors.light;
@@ -74,6 +81,14 @@ function RootLayoutNav() {
     },
   };
 
+  if (loading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.background, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color={c.tint} accessibilityLabel="Loading your account" />
+      </View>
+    );
+  }
+
   return (
     <ThemeProvider value={theme}>
       <Stack
@@ -85,16 +100,23 @@ function RootLayoutNav() {
           contentStyle: { backgroundColor: c.background },
         }}
       >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="place/[id]"
-          options={{
-            title: "Place details",
-            headerBackTitle: "Return",
-            headerBackButtonMenuEnabled: false,
-          }}
-        />
-        <Stack.Screen name="modal" options={{ presentation: "modal" }} />
+        <Stack.Protected guard={!user}>
+          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!!user}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="place/[id]"
+            options={{
+              title: "Place details",
+              headerBackTitle: "Return",
+              headerBackButtonMenuEnabled: false,
+            }}
+          />
+          <Stack.Screen name="modal" options={{ presentation: "modal" }} />
+          <Stack.Screen name="account" options={{ title: "Edit profile", headerBackTitle: "Profile" }} />
+          <Stack.Screen name="friends" options={{ title: "Friends" }} />
+        </Stack.Protected>
       </Stack>
     </ThemeProvider>
   );

@@ -1,13 +1,14 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
 import { Pressable } from 'react-native';
+import type { ComponentProps } from 'react';
 
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 import { fonts, useTheme } from '@/constants/theme';
 
 function tabIcon(ios: string, material: string) {
-  return function TabIcon({ color }: { color: string }) {
+  return function TabIcon({ color }: { color: ComponentProps<typeof SymbolView>['tintColor'] }) {
     return (
       <SymbolView
         name={{ ios: ios as any, android: material as any, web: material as any }}
@@ -65,6 +66,7 @@ export default function TabLayout() {
         options={{ title: 'Bookmarks', tabBarIcon: tabIcon('bookmark', 'bookmark') }}
       />
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person', 'person') }} />
+      <Tabs.Screen name="friends" options={{ href: null }} />
     </Tabs>
   );
 }
