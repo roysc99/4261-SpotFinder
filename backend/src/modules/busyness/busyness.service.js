@@ -28,21 +28,29 @@ function readReports(snapshot) {
   });
 }
 
-function summarize(reports) {
+function summarize(reports, currentTime) {
   if (reports.length === 0) {
     return { level: "unknown", reportCount: 0, latestReportAt: null };
   }
 
   let totalScore = 0;
+  let totalWeight = 0;
   let latestReportAt = null;
   for (const report of reports) {
-    totalScore += REPORT_SCORES[report.level];
+    let weight = 1;
+    if (currentTime !== undefined) {
+      const ageMinutes = (currentTime - report.reportedAt) / (60 * 1000);
+      if (ageMinutes <= 20) weight = 3;
+      else if (ageMinutes <= 40) weight = 2;
+    }
+    totalScore += REPORT_SCORES[report.level] * weight;
+    totalWeight += weight;
     if (latestReportAt === null || report.reportedAt > latestReportAt) {
       latestReportAt = report.reportedAt;
     }
   }
 
-  const average = totalScore / reports.length;
+  const average = totalScore / totalWeight;
   return {
     level: average < 0.5 ? "plenty" : average < 1.5 ? "few" : "full",
     reportCount: reports.length,
@@ -98,7 +106,10 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     const cutoff = Timestamp.fromMillis(
       currentTime - EXPIRATION_CUTOFF * 60 * 1000,
     );
-    const reports = db.collection("places").doc(placeId).collection("busynessReports");
+    const reports = db
+      .collection("places")
+      .doc(placeId)
+      .collection("busynessReports");
     const [recentSnapshot, historicalSnapshot] = await Promise.all([
       reports
         .where("createdAt", ">=", cutoff)
@@ -108,7 +119,9 @@ export function createBusynessService(db, { now = Date.now } = {}) {
         .where(
           "createdAt",
           ">=",
-          Timestamp.fromMillis(currentTime - HISTORY_DAYS * 24 * 60 * 60 * 1000),
+          Timestamp.fromMillis(
+            currentTime - HISTORY_DAYS * 24 * 60 * 60 * 1000,
+          ),
         )
         .where("createdAt", "<", cutoff)
         .get(),
@@ -128,11 +141,12 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     );
 
     // A single visit should not be presented as a typical weekly pattern.
-    const hasHistory = historicalReports.length >= MIN_HISTORY_REPORTS &&
+    const hasHistory =
+      historicalReports.length >= MIN_HISTORY_REPORTS &&
       sampleDates.size >= MIN_HISTORY_DAYS;
     return {
       placeId,
-      live: summarize(readReports(recentSnapshot)),
+      live: summarize(readReports(recentSnapshot), currentTime),
       historical: summarize(hasHistory ? historicalReports : []),
     };
   }
