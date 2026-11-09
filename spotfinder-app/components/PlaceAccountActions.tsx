@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet } from 'react-native';
+import { Pressable, StyleSheet } from 'react-native';
 import { AccountButton } from './AccountControls';
 import Stars from './Stars';
 import { Text, View } from './Themed';
@@ -17,6 +17,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
   const { refreshProfile } = useAuth();
   const [saved, setSaved] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [visibleReviewCount, setVisibleReviewCount] = useState(2);
   const [hasReview, setHasReview] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
     })),
   }), [reviews]);
   const writtenReviews = reviews.filter((review) => (review.notes ?? review.text ?? '').trim());
+  const hasMoreReviews = visibleReviewCount < writtenReviews.length;
 
   const load = useCallback(async () => {
     const version = ++request.current;
@@ -89,7 +91,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
         <View style={s.notes}>
           <Text style={s.title}>Reviews</Text>
           {writtenReviews.length === 0 && <Text style={s.caption}>{reviews.length ? 'No written reviews yet.' : 'No reviews yet. Yours could be the first.'}</Text>}
-          {writtenReviews.map((review) => <View key={review.userId} style={s.review}>
+          {writtenReviews.slice(0, visibleReviewCount).map((review) => <View key={review.userId} style={s.review}>
             <View style={s.reviewHeading}>
               <Text style={s.author}>{review.authorName}</Text>
               {review.createdAt && <Text style={s.caption}>{new Date(review.createdAt).toLocaleDateString()}</Text>}
@@ -97,6 +99,14 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
             {review.visibility === 'friends' && <Text style={s.caption}>Friends only</Text>}
             <Text style={s.noteText}>{review.notes ?? review.text}</Text>
           </View>)}
+          {writtenReviews.length > 2 && <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: visibleReviewCount > 2 }}
+            onPress={() => setVisibleReviewCount((count) => hasMoreReviews ? Math.min(count + 5, writtenReviews.length) : 2)}
+            style={({ pressed }) => [s.expandButton, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={s.expandText}>{hasMoreReviews ? 'Show more reviews ▾' : 'Show fewer reviews ▴'}</Text>
+          </Pressable>}
         </View>
       </>}
     </View>
@@ -126,5 +136,7 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   reviewHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 4, backgroundColor: 'transparent' },
   author: { fontFamily: fonts.serif, fontSize: 15 },
   noteText: { fontFamily: fonts.serifRegular, fontSize: 14, lineHeight: 20 },
+  expandButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  expandText: { color: c.tint, fontSize: 13, fontWeight: '600' },
   actions: { gap: 8, backgroundColor: 'transparent' },
 });
