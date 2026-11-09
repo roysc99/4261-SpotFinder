@@ -13,7 +13,7 @@ export async function submitBusynessReport(req, res) {
     });
   }
 
-  const report = await saveBusynessReport({ placeId, level, userId: req.user.uid });
+  const report = await saveBusynessReport({ placeId, placeName: req.body?.placeName, level, userId: req.user.uid });
   res.status(201).json({ data: report });
 }
 

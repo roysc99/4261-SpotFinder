@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { badRequest, validId } from "../../utils/validation.js";
+import { badRequest, text, validId } from "../../utils/validation.js";
 
 const EXPIRATION_CUTOFF = 60;
 const HISTORY_DAYS = 30;
@@ -52,13 +52,11 @@ function summarize(reports) {
 }
 
 export function createBusynessService(db, { now = Date.now } = {}) {
-  async function saveBusynessReport({ placeId, level, userId }) {
+  async function saveBusynessReport({ placeId, placeName, level, userId }) {
     validId(placeId);
-    const report = db
-      .collection("places")
-      .doc(placeId)
-      .collection("busynessReports")
-      .doc();
+    const name = text(placeName, "Place name", 200);
+    const place = db.collection("places").doc(placeId);
+    const report = place.collection("busynessReports").doc();
     const data = {
       placeId,
       level,
@@ -66,6 +64,7 @@ export function createBusynessService(db, { now = Date.now } = {}) {
       createdAt: FieldValue.serverTimestamp(),
     };
     const batch = db.batch();
+    batch.set(place, { placeId, placeName: name }, { merge: true });
     batch.set(report, data);
     batch.set(
       db.collection("users").doc(userId).collection("reports").doc(report.id),
@@ -99,10 +98,7 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     const cutoff = Timestamp.fromMillis(
       currentTime - EXPIRATION_CUTOFF * 60 * 1000,
     );
-    const reports = db
-      .collection("places")
-      .doc(placeId)
-      .collection("busynessReports");
+    const reports = db.collection("places").doc(placeId).collection("busynessReports");
     const [recentSnapshot, historicalSnapshot] = await Promise.all([
       reports
         .where("createdAt", ">=", cutoff)

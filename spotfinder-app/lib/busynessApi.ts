@@ -42,8 +42,8 @@ export async function fetchBusyness(placeId: string, signal?: AbortSignal): Prom
   };
 }
 
-export function submitBusynessReport(placeId: string, level: Busyness) {
+export function submitBusynessReport(placeId: string, level: Busyness, placeName: string) {
   return apiRequest(`/places/${encodeURIComponent(placeId)}/submitBusynessReport`, {
-    method: 'POST', body: JSON.stringify({ level: level.toLowerCase() }),
+    method: 'POST', body: JSON.stringify({ level: level.toLowerCase(), placeName }),
   });
 }

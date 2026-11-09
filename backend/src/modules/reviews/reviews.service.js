@@ -25,7 +25,8 @@ export function createReviewsService(db, users) {
     }
     const profile = await users.ensureProfile(user);
     const ownRef = userReviews(user.uid).doc(placeId);
-    const publicRef = db.collection('places').doc(placeId).collection('reviews').doc(user.uid);
+    const place = db.collection('places').doc(placeId);
+    const publicRef = place.collection('reviews').doc(user.uid);
     await db.runTransaction(async (transaction) => {
       const [existing, author] = await Promise.all([transaction.get(ownRef), transaction.get(profile)]);
       const review = {
@@ -34,6 +35,7 @@ export function createReviewsService(db, users) {
         createdAt: existing.exists ? existing.data().createdAt : FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
       };
+      transaction.set(place, { placeId, placeName }, { merge: true });
       transaction.set(ownRef, review);
       transaction.set(publicRef, review);
     });

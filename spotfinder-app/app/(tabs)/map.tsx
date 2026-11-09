@@ -28,7 +28,7 @@ const INITIAL_REGION = {
   longitudeDelta: 0.25,
 };
 
-const AT_PLACE_RADIUS_METERS = 100;
+const AT_PLACE_RADIUS_METERS = 200;
 
 function formatCategory(category: string) {
   const text = category.replace(/_/g, " ");
@@ -46,13 +46,18 @@ function dedupe(places: Place[]) {
   );
 }
 
-function busynessLabel(state: BusynessState | undefined, source: "live" | "historical") {
+function busynessLabel(
+  state: BusynessState | undefined,
+  source: "live" | "historical",
+) {
   const title = source === "live" ? "Live" : "Usually";
   if (!state) return `${title}: Loading...`;
   if (state.status === "error") return `${title}: Couldn’t load reports`;
   const report = state.data[source];
   if (report.level === "unknown") {
-    return source === "live" ? "Live: No recent reports" : "Usually: Not enough reports yet";
+    return source === "live"
+      ? "Live: No recent reports"
+      : "Usually: Not enough reports yet";
   }
   const label = { plenty: "Plenty of seats", few: "Few seats", full: "Full" }[
     report.level
@@ -62,7 +67,10 @@ function busynessLabel(state: BusynessState | undefined, source: "live" | "histo
     : `Live: ${label}`;
 }
 
-function busynessDetail(state: BusynessState | undefined, source: "live" | "historical") {
+function busynessDetail(
+  state: BusynessState | undefined,
+  source: "live" | "historical",
+) {
   if (!state) return "";
   if (state.status === "error") return "Pull down to retry";
   const { level, reportCount, latestReportAt } = state.data[source];
@@ -80,7 +88,11 @@ function busynessDetail(state: BusynessState | undefined, source: "live" | "hist
     : reports;
 }
 
-function busynessColor(state: BusynessState | undefined, c: Palette, source: "live" | "historical") {
+function busynessColor(
+  state: BusynessState | undefined,
+  c: Palette,
+  source: "live" | "historical",
+) {
   if (!state || state.status === "error") return c.muted;
   switch (state.data[source].level) {
     case "plenty":
@@ -207,7 +219,7 @@ export default function MapScreen() {
               key={atPlace.id}
               placeName={atPlace.name}
               onAnswer={async (level) => {
-                await submitBusynessReport(atPlace.id, level);
+                await submitBusynessReport(atPlace.id, level, atPlace.name);
                 refreshBusyness();
               }}
               onDismiss={() => setHandledIds((ids) => [...ids, atPlace.id])}
@@ -252,7 +264,13 @@ export default function MapScreen() {
                       <View
                         style={[
                           s.dot,
-                          { backgroundColor: busynessColor(busyness[item.id], c, source) },
+                          {
+                            backgroundColor: busynessColor(
+                              busyness[item.id],
+                              c,
+                              source,
+                            ),
+                          },
                         ]}
                       />
                       <Text style={s.busyness}>
