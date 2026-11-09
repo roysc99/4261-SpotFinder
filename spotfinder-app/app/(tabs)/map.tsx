@@ -92,8 +92,9 @@ function busynessColor(
   state: BusynessState | undefined,
   c: Palette,
   source: "live" | "historical",
+  fallback = c.muted,
 ) {
-  if (!state || state.status === "error") return c.muted;
+  if (!state || state.status === "error") return fallback;
   switch (state.data[source].level) {
     case "plenty":
       return c.forest;
@@ -102,7 +103,7 @@ function busynessColor(
     case "full":
       return c.danger;
     default:
-      return c.muted;
+      return fallback;
   }
 }
 
@@ -205,9 +206,12 @@ export default function MapScreen() {
               }}
               title={place.name}
               description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id], "live")} · ${busynessLabel(busyness[place.id], "historical")}`}
-              pinColor={
-                (place.visibility ?? "public") === "public" ? c.tint : c.forest
-              }
+              pinColor={busynessColor(
+                busyness[place.id],
+                c,
+                "live",
+                (place.visibility ?? "public") === "public" ? c.tint : c.forest,
+              )}
               onPress={() => openPlace(place)}
             />
           ))}

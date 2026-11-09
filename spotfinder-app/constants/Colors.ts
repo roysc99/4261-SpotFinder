@@ -16,7 +16,7 @@ const light = {
   gold: '#B8862B',
   chip: '#EADFC8',
   highlight: '#F2D98B',
-  danger: '#B5443A',
+  danger: '#D92D35',
 };
 
 const dark = {
@@ -34,7 +34,7 @@ const dark = {
   gold: '#E0B04F',
   chip: '#33302A',
   highlight: '#5A4A1E',
-  danger: '#E27A6E',
+  danger: '#FF5C5C',
 };
 
 export default { light, dark };
