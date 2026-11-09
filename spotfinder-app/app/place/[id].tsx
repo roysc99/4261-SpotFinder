@@ -29,9 +29,9 @@ export default function PlaceDetailsScreen() {
   const c = useTheme();
   const s = useMemo(() => makeStyles(c), [c]);
   const LEVELS = {
-    quiet: { label: "Quiet", color: c.forest },
-    moderate: { label: "Moderate", color: c.gold },
-    busy: { label: "Busy", color: c.danger },
+    plenty: { label: "Plenty of seats", color: c.forest },
+    few: { label: "Few seats", color: c.gold },
+    full: { label: "Full", color: c.danger },
     unknown: { label: "No recent reports", color: c.muted },
   };
   const level = summary ? LEVELS[summary.level] : undefined;
@@ -79,15 +79,15 @@ export default function PlaceDetailsScreen() {
           </View>
 
           <View style={s.card}>
-            <Text style={s.sectionTitle}>Current busyness</Text>
+            <Text style={s.sectionTitle}>Seating availability</Text>
             <Text style={s.caption}>
               Based on community reports from the last hour.
             </Text>
 
-            {!state && <Text style={s.status}>Loading busyness...</Text>}
+            {!state && <Text style={s.status}>Loading seating availability...</Text>}
             {state?.status === "error" && (
               <Text style={s.status}>
-                Busyness is unavailable. Tap refresh to try again.
+                Seating availability is unavailable. Tap refresh to try again.
               </Text>
             )}
             {summary && level && (
@@ -109,8 +109,8 @@ export default function PlaceDetailsScreen() {
                 )}
                 {summary.level === "unknown" && (
                   <Text style={s.caption}>
-                    There aren’t enough recent reports to show how busy this
-                    place is.
+                    There aren’t enough recent reports to show how much seating
+                    is available.
                   </Text>
                 )}
               </>
@@ -126,7 +126,7 @@ export default function PlaceDetailsScreen() {
               ]}
             >
               <Text style={s.buttonOutlineText}>
-                {loading ? "Refreshing..." : "Refresh busyness"}
+                {loading ? "Refreshing..." : "Refresh seating availability"}
               </Text>
             </Pressable>
           </View>

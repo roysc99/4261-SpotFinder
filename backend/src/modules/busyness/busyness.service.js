@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { validId } from "../../utils/validation.js";
 
 const EXPIRATION_CUTOFF = 60;
-const REPORT_SCORES = { quiet: 0, moderate: 1, busy: 2 };
+const REPORT_SCORES = { plenty: 0, few: 1, full: 2 };
 
 export function createBusynessService(db) {
   async function saveBusynessReport({ placeId, level, userId }) {
@@ -39,6 +39,7 @@ export function createBusynessService(db) {
 
     for (const document of snapshot.docs) {
       const report = document.data();
+      if (!Object.hasOwn(REPORT_SCORES, report.level)) continue;
       totalScore += REPORT_SCORES[report.level];
       reportCount++;
       const reportedAt = report.createdAt.toMillis();
@@ -50,7 +51,7 @@ export function createBusynessService(db) {
     let level = "unknown";
     if (reportCount > 0) {
       const average = totalScore / reportCount;
-      level = average < 0.5 ? "quiet" : average < 1.5 ? "moderate" : "busy";
+      level = average < 0.5 ? "plenty" : average < 1.5 ? "few" : "full";
     }
 
     return {

@@ -4,7 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import { fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
-export type Busyness = 'QUIET' | 'MODERATE' | 'BUSY';
+export type Busyness = 'PLENTY' | 'FEW' | 'FULL';
 
 type Props = {
   placeName: string;
@@ -20,9 +20,9 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
   const c = useTheme();
   const styles = useMemo(() => makeStyles(c), [c]);
   const options: { level: Busyness; color: string }[] = [
-    { level: 'QUIET', color: c.forest },
-    { level: 'MODERATE', color: c.gold },
-    { level: 'BUSY', color: c.danger },
+    { level: 'PLENTY', color: c.forest },
+    { level: 'FEW', color: c.gold },
+    { level: 'FULL', color: c.danger },
   ];
 
   // Close the card shortly after the user answers
@@ -53,7 +53,7 @@ export default function BusynessPrompt({ placeName, onAnswer, onDismiss }: Props
       ) : (
         <>
           <Text style={styles.title}>You're at {placeName}</Text>
-          <Text style={styles.subtitle}>How busy is it right now?</Text>
+          <Text style={styles.subtitle}>How much seating is available?</Text>
 
           <View style={styles.buttons}>
             {options.map(({ level, color }) => (

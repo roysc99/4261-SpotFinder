@@ -1,24 +1,24 @@
-import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet } from 'react-native';
-import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
+import { router } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Platform, Pressable, StyleSheet } from "react-native";
+import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
-import BusynessPrompt from '@/components/BusynessPrompt';
-import SearchField from '@/components/SearchField';
-import Segmented from '@/components/Segmented';
-import { Text, View } from '@/components/Themed';
-import { fonts, radius, useTheme, type Palette } from '@/constants/theme';
-import type { Place, Visibility } from '@/data/places';
-import { useBackendPlaces } from '@/hooks/useBackendPlaces';
-import { usePlaceBusyness, type BusynessState } from '@/hooks/usePlaceBusyness';
-import { usePlaceLocations } from '@/hooks/usePlaceLocations';
-import { useUserLocation } from '@/hooks/useUserLocation';
-import { submitBusynessReport } from '@/lib/busynessApi';
-import { nearestWithin } from '@/lib/geo';
+import BusynessPrompt from "@/components/BusynessPrompt";
+import SearchField from "@/components/SearchField";
+import Segmented from "@/components/Segmented";
+import { Text, View } from "@/components/Themed";
+import { fonts, radius, useTheme, type Palette } from "@/constants/theme";
+import type { Place, Visibility } from "@/data/places";
+import { useBackendPlaces } from "@/hooks/useBackendPlaces";
+import { usePlaceBusyness, type BusynessState } from "@/hooks/usePlaceBusyness";
+import { usePlaceLocations } from "@/hooks/usePlaceLocations";
+import { useUserLocation } from "@/hooks/useUserLocation";
+import { submitBusynessReport } from "@/lib/busynessApi";
+import { nearestWithin } from "@/lib/geo";
 
 const TABS: { key: Visibility; label: string }[] = [
-  { key: 'public', label: 'Public' },
-  { key: 'friends', label: 'Friends' },
+  { key: "public", label: "Public" },
+  { key: "friends", label: "Friends" },
 ];
 
 const INITIAL_REGION = {
@@ -31,44 +31,48 @@ const INITIAL_REGION = {
 const AT_PLACE_RADIUS_METERS = 100;
 
 function formatCategory(category: string) {
-  const text = category.replace(/_/g, ' ');
+  const text = category.replace(/_/g, " ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function shortAddress(address: string) {
-  return address.split(',').slice(0, 2).join(',').trim();
+  return address.split(",").slice(0, 2).join(",").trim();
 }
 
 function dedupe(places: Place[]) {
   const seen = new Set<string>();
-  return places.filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)));
+  return places.filter((p) =>
+    seen.has(p.id) ? false : (seen.add(p.id), true),
+  );
 }
 
 function busynessLabel(state: BusynessState | undefined) {
-  if (!state) return 'Loading busyness...';
-  if (state.status === 'error') return 'Busyness unavailable';
-  if (state.data.level === 'unknown') return 'No recent reports';
-  return formatCategory(state.data.level);
+  if (!state) return "Loading seating availability...";
+  if (state.status === "error") return "Seating availability is unavailable";
+  if (state.data.level === "unknown") return "No recent reports";
+  return { plenty: "Plenty of seats", few: "Few seats", full: "Full" }[
+    state.data.level
+  ];
 }
 
 function busynessDetail(state: BusynessState | undefined) {
-  if (!state) return '';
-  if (state.status === 'error') return 'Pull down to retry';
+  if (!state) return "";
+  if (state.status === "error") return "Pull down to retry";
   const { reportCount, latestReportAt } = state.data;
-  const reports = `${reportCount} ${reportCount === 1 ? 'report' : 'reports'} in the last hour`;
+  const reports = `${reportCount} ${reportCount === 1 ? "report" : "reports"} in the last hour`;
   return latestReportAt
-    ? `${reports} · Latest ${new Date(latestReportAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+    ? `${reports} · Latest ${new Date(latestReportAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : reports;
 }
 
 function busynessColor(state: BusynessState | undefined, c: Palette) {
-  if (!state || state.status === 'error') return c.muted;
+  if (!state || state.status === "error") return c.muted;
   switch (state.data.level) {
-    case 'quiet':
+    case "plenty":
       return c.forest;
-    case 'moderate':
+    case "few":
       return c.gold;
-    case 'busy':
+    case "full":
       return c.danger;
     default:
       return c.muted;
@@ -76,8 +80,8 @@ function busynessColor(state: BusynessState | undefined, c: Palette) {
 }
 
 export default function MapScreen() {
-  const [tab, setTab] = useState<Visibility>('public');
-  const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Visibility>("public");
+  const [query, setQuery] = useState("");
   const [handledIds, setHandledIds] = useState<string[]>([]);
 
   const mapRef = useRef<MapView>(null);
@@ -90,7 +94,7 @@ export default function MapScreen() {
 
   const allPlaces = useMemo(
     () => dedupe([...nearby, ...(results ?? [])]),
-    [nearby, results]
+    [nearby, results],
   );
   const { places: located, error: coordsError } = usePlaceLocations(allPlaces);
 
@@ -100,17 +104,21 @@ export default function MapScreen() {
   }, [located, results, nearby]);
 
   const filtered = useMemo(
-    () => visible.filter((p) => (p.visibility ?? 'public') === tab),
-    [visible, tab]
+    () => visible.filter((p) => (p.visibility ?? "public") === tab),
+    [visible, tab],
   );
-  const { states: busyness, loading: loadingBusyness, refresh: refreshBusyness } = usePlaceBusyness(filtered);
+  const {
+    states: busyness,
+    loading: loadingBusyness,
+    refresh: refreshBusyness,
+  } = usePlaceBusyness(filtered);
 
   const atPlace = useMemo(() => {
     const nearbyIds = new Set(nearby.map((p) => p.id));
     return nearestWithin(
       position,
       located.filter((p) => nearbyIds.has(p.id)),
-      AT_PLACE_RADIUS_METERS
+      AT_PLACE_RADIUS_METERS,
     );
   }, [position, located, nearby]);
 
@@ -121,13 +129,13 @@ export default function MapScreen() {
       {
         edgePadding: { top: 60, right: 60, bottom: 60, left: 60 },
         animated: true,
-      }
+      },
     );
   }, [filtered]);
 
   const openPlace = (place: Place) => {
     router.push({
-      pathname: '/place/[id]',
+      pathname: "/place/[id]",
       params: {
         id: place.id,
         name: place.name,
@@ -140,12 +148,12 @@ export default function MapScreen() {
   const showPrompt = atPlace !== null && !handledIds.includes(atPlace.id);
 
   const emptyMessage = loading
-    ? 'Loading places...'
+    ? "Loading places..."
     : (error ?? coordsError)
       ? (error ?? coordsError)
-      : permission === 'denied' && query.trim() === ''
-        ? 'Allow location access to see places near you, or search by name.'
-        : query.trim() !== ''
+      : permission === "denied" && query.trim() === ""
+        ? "Allow location access to see places near you, or search by name."
+        : query.trim() !== ""
           ? `No ${tab} results for "${query.trim()}".`
           : `No ${tab} places nearby.`;
 
@@ -158,16 +166,21 @@ export default function MapScreen() {
           style={s.map}
           initialRegion={INITIAL_REGION}
           // Expo Go on iOS only ships Apple Maps; Google Maps there needs a dev build
-          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
           showsUserLocation
         >
           {filtered.map((place) => (
             <Marker
               key={place.id}
-              coordinate={{ latitude: place.latitude, longitude: place.longitude }}
+              coordinate={{
+                latitude: place.latitude,
+                longitude: place.longitude,
+              }}
               title={place.name}
               description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id])}`}
-              pinColor={(place.visibility ?? 'public') === 'public' ? c.tint : c.forest}
+              pinColor={
+                (place.visibility ?? "public") === "public" ? c.tint : c.forest
+              }
               onPress={() => openPlace(place)}
             />
           ))}
@@ -219,12 +232,23 @@ export default function MapScreen() {
                 <Text style={s.placeName}>{item.name}</Text>
                 <Text style={s.category}>{formatCategory(item.category)}</Text>
                 <View style={s.busyRow}>
-                  <View style={[s.dot, { backgroundColor: busynessColor(busyness[item.id], c) }]} />
-                  <Text style={s.busyness}>{busynessLabel(busyness[item.id])}</Text>
+                  <View
+                    style={[
+                      s.dot,
+                      { backgroundColor: busynessColor(busyness[item.id], c) },
+                    ]}
+                  />
+                  <Text style={s.busyness}>
+                    {busynessLabel(busyness[item.id])}
+                  </Text>
                 </View>
-                <Text style={s.detail}>{busynessDetail(busyness[item.id])}</Text>
+                <Text style={s.detail}>
+                  {busynessDetail(busyness[item.id])}
+                </Text>
               </View>
-              <Text style={s.address}>{shortAddress(item.formattedAddress)}</Text>
+              <Text style={s.address}>
+                {shortAddress(item.formattedAddress)}
+              </Text>
             </Pressable>
           )}
           ListEmptyComponent={<Text style={s.empty}>{emptyMessage}</Text>}
@@ -246,11 +270,11 @@ const makeStyles = (c: Palette) =>
       flex: 1,
     },
     promptWrap: {
-      position: 'absolute',
+      position: "absolute",
       left: 12,
       right: 12,
       bottom: 32,
-      backgroundColor: 'transparent',
+      backgroundColor: "transparent",
     },
     bottom: {
       flex: 1,
@@ -268,7 +292,7 @@ const makeStyles = (c: Palette) =>
       paddingBottom: 20,
     },
     card: {
-      flexDirection: 'row',
+      flexDirection: "row",
       backgroundColor: c.surface,
       borderWidth: 1,
       borderColor: c.border,
@@ -281,7 +305,7 @@ const makeStyles = (c: Palette) =>
     },
     cardMain: {
       flex: 1.5,
-      backgroundColor: 'transparent',
+      backgroundColor: "transparent",
     },
     placeName: {
       fontFamily: fonts.serif,
@@ -293,11 +317,11 @@ const makeStyles = (c: Palette) =>
       marginTop: 2,
     },
     busyRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: "row",
+      alignItems: "center",
       gap: 6,
       marginTop: 8,
-      backgroundColor: 'transparent',
+      backgroundColor: "transparent",
     },
     dot: {
       width: 8,
@@ -306,7 +330,7 @@ const makeStyles = (c: Palette) =>
     },
     busyness: {
       fontSize: 13,
-      fontWeight: '600',
+      fontWeight: "600",
     },
     detail: {
       fontSize: 12,
@@ -317,10 +341,10 @@ const makeStyles = (c: Palette) =>
       flex: 1,
       fontSize: 12,
       color: c.muted,
-      textAlign: 'right',
+      textAlign: "right",
     },
     empty: {
-      textAlign: 'center',
+      textAlign: "center",
       marginTop: 32,
       fontFamily: fonts.serifItalic,
       color: c.muted,

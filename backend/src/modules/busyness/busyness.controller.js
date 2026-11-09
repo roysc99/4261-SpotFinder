@@ -7,9 +7,9 @@ export async function submitBusynessReport(req, res) {
   const { placeId } = req.params;
   const level = req.body?.level;
 
-  if (!["quiet", "moderate", "busy"].includes(level)) {
+  if (!["plenty", "few", "full"].includes(level)) {
     return res.status(400).json({
-      error: { message: "level must be quiet, moderate, or busy." },
+      error: { message: "level must be plenty, few, or full." },
     });
   }
 

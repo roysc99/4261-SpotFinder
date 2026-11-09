@@ -14,8 +14,8 @@ export default function ModalScreen() {
       <View style={[styles.rule, { backgroundColor: c.highlight }]} />
       <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Text style={styles.body}>
-          Find out how busy a place is before you go, based on reports from people who are there
-          right now.
+          Find out how much seating is available before you go, based on reports
+          from people who are there right now.
         </Text>
       </View>
 

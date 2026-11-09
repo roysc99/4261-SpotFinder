@@ -3,7 +3,7 @@ import { apiRequest } from './api';
 
 export type BusynessSummary = {
   placeId: string;
-  level: 'quiet' | 'moderate' | 'busy' | 'unknown';
+  level: 'plenty' | 'few' | 'full' | 'unknown';
   reportCount: number;
   latestReportAt: string | null;
 };
