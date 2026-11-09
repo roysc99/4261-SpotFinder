@@ -32,9 +32,8 @@ export default function PlaceDetailsScreen() {
     plenty: { label: "Plenty of seats", color: c.forest },
     few: { label: "Few seats", color: c.gold },
     full: { label: "Full", color: c.danger },
-    unknown: { label: "No recent reports", color: c.muted },
+    unknown: { label: "No estimate yet", color: c.muted },
   };
-  const level = summary ? LEVELS[summary.level] : undefined;
   const [mapError, setMapError] = useState(false);
 
   const openMaps = async () => {
@@ -80,41 +79,63 @@ export default function PlaceDetailsScreen() {
 
           <View style={s.card}>
             <Text style={s.sectionTitle}>Seating availability</Text>
-            <Text style={s.caption}>
-              Based on community reports from the last hour.
-            </Text>
 
-            {!state && <Text style={s.status}>Loading seating availability...</Text>}
-            {state?.status === "error" && (
-              <Text style={s.status}>
-                Seating availability is unavailable. Tap refresh to try again.
-              </Text>
-            )}
-            {summary && level && (
-              <>
-                <View style={[s.badge, { borderColor: level.color }]}>
-                  <View style={[s.dot, { backgroundColor: level.color }]} />
-                  <Text style={s.level}>{level.label}</Text>
+            {(["live", "historical"] as const).map((source) => {
+              const report = summary?.[source];
+              const level = report ? LEVELS[report.level] : undefined;
+              const isLive = source === "live";
+              return (
+                <View key={source} style={[s.reportGroup, !isLive && s.historyGroup]}>
+                  <Text style={s.reportTitle}>{isLive ? "Live reports" : "Usually at this time"}</Text>
+                  <Text style={s.caption}>
+                    {isLive
+                      ? "Community reports from the last hour."
+                      : "What seating is usually like around this time."}
+                  </Text>
+                  {!state && (
+                    <Text style={s.status}>
+                      {isLive ? "Loading live reports..." : "Checking what’s usual here..."}
+                    </Text>
+                  )}
+                  {state?.status === "error" && (
+                    <Text style={s.status}>
+                      {isLive ? "Couldn’t load live reports." : "Couldn’t load the usual seating info."}{" "}
+                      Tap refresh to try again.
+                    </Text>
+                  )}
+                  {report && level && (
+                    <>
+                      <View style={[s.badge, { borderColor: level.color }]}>
+                        <View style={[s.dot, { backgroundColor: level.color }]} />
+                        <Text style={s.level}>
+                          {report.level === "unknown"
+                            ? isLive ? "No recent reports" : "Not enough reports yet"
+                            : isLive ? level.label : `Usually ${level.label.toLowerCase()} at this time`}
+                        </Text>
+                      </View>
+                      {(isLive || report.level !== "unknown") && (
+                        <Text>
+                          {report.reportCount}{" "}
+                          {report.reportCount === 1 ? "report" : "reports"}{" "}
+                          {isLive ? "in the last hour" : "from past weeks at this time"}
+                        </Text>
+                      )}
+                      {report.latestReportAt && (
+                        <Text style={s.caption}>
+                          {isLive ? "Latest report: " : "Latest matching report: "}
+                          {new Date(report.latestReportAt).toLocaleString()}
+                        </Text>
+                      )}
+                      {!isLive && report.level === "unknown" && (
+                        <Text style={s.caption}>
+                          A few more reports will help show what’s usual here.
+                        </Text>
+                      )}
+                    </>
+                  )}
                 </View>
-                <Text>
-                  {summary.reportCount}{" "}
-                  {summary.reportCount === 1 ? "report" : "reports"} in the last
-                  hour
-                </Text>
-                {summary.latestReportAt && (
-                  <Text style={s.caption}>
-                    Latest report:{" "}
-                    {new Date(summary.latestReportAt).toLocaleString()}
-                  </Text>
-                )}
-                {summary.level === "unknown" && (
-                  <Text style={s.caption}>
-                    There aren’t enough recent reports to show how much seating
-                    is available.
-                  </Text>
-                )}
-              </>
-            )}
+              );
+            })}
 
             <Pressable
               accessibilityRole="button"
@@ -176,6 +197,9 @@ const makeStyles = (c: Palette) =>
       ...cardShadow,
     },
     sectionTitle: { fontFamily: fonts.serif, fontSize: 21, },
+    reportGroup: { gap: 8, backgroundColor: "transparent" },
+    historyGroup: { borderTopWidth: 1, borderColor: c.border, paddingTop: 16, marginTop: 4 },
+    reportTitle: { fontSize: 15, fontWeight: "600" },
     caption: { fontSize: 14, lineHeight: 21, color: c.muted },
     status: { paddingVertical: 12 },
     link: { color: c.tint, fontWeight: "600" },
@@ -191,7 +215,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: "transparent",
     },
     dot: { width: 10, height: 10, borderRadius: 5 },
-    level: { fontFamily: fonts.serif, fontSize: 18, backgroundColor: "transparent" },
+    level: { fontFamily: fonts.serif, fontSize: 18, flexShrink: 1, backgroundColor: "transparent" },
     button: {
       backgroundColor: c.tint,
       borderRadius: radius.md,

@@ -1,10 +1,57 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { validId } from "../../utils/validation.js";
+import { badRequest, validId } from "../../utils/validation.js";
 
 const EXPIRATION_CUTOFF = 60;
+const HISTORY_DAYS = 30;
+const MIN_HISTORY_REPORTS = 3;
+const MIN_HISTORY_DAYS = 2;
 const REPORT_SCORES = { plenty: 0, few: 1, full: 2 };
 
-export function createBusynessService(db) {
+function timeSlot(formatter, timestamp) {
+  const parts = Object.fromEntries(
+    formatter.formatToParts(timestamp).map(({ type, value }) => [type, value]),
+  );
+  return {
+    weekday: parts.weekday,
+    hour: parts.hour,
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+  };
+}
+
+function readReports(snapshot) {
+  return snapshot.docs.flatMap((document) => {
+    const { level, createdAt } = document.data();
+    const reportedAt = createdAt?.toMillis?.();
+    return Object.hasOwn(REPORT_SCORES, level) && Number.isFinite(reportedAt)
+      ? [{ level, reportedAt }]
+      : [];
+  });
+}
+
+function summarize(reports) {
+  if (reports.length === 0) {
+    return { level: "unknown", reportCount: 0, latestReportAt: null };
+  }
+
+  let totalScore = 0;
+  let latestReportAt = null;
+  for (const report of reports) {
+    totalScore += REPORT_SCORES[report.level];
+    if (latestReportAt === null || report.reportedAt > latestReportAt) {
+      latestReportAt = report.reportedAt;
+    }
+  }
+
+  const average = totalScore / reports.length;
+  return {
+    level: average < 0.5 ? "plenty" : average < 1.5 ? "few" : "full",
+    reportCount: reports.length,
+    latestReportAt:
+      latestReportAt === null ? null : new Date(latestReportAt).toISOString(),
+  };
+}
+
+export function createBusynessService(db, { now = Date.now } = {}) {
   async function saveBusynessReport({ placeId, level, userId }) {
     validId(placeId);
     const report = db
@@ -12,54 +59,85 @@ export function createBusynessService(db) {
       .doc(placeId)
       .collection("busynessReports")
       .doc();
-    const data = { placeId, level, userId, createdAt: FieldValue.serverTimestamp() };
+    const data = {
+      placeId,
+      level,
+      userId,
+      createdAt: FieldValue.serverTimestamp(),
+    };
     const batch = db.batch();
     batch.set(report, data);
-    batch.set(db.collection('users').doc(userId).collection('reports').doc(report.id), data);
+    batch.set(
+      db.collection("users").doc(userId).collection("reports").doc(report.id),
+      data,
+    );
     await batch.commit();
 
     return { id: report.id, placeId, level, userId };
   }
 
-  async function findBusyness(placeId) {
+  async function findBusyness(placeId, timeZone = "UTC") {
     validId(placeId);
+    let formatter;
+    try {
+      if (typeof timeZone !== "string" || timeZone.length > 100)
+        throw new Error();
+      formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        weekday: "short",
+        hour: "2-digit",
+        hourCycle: "h23",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+    } catch {
+      throw badRequest("A valid timeZone is required.");
+    }
+
+    const currentTime = now();
     const cutoff = Timestamp.fromMillis(
-      Date.now() - EXPIRATION_CUTOFF * 60 * 1000,
+      currentTime - EXPIRATION_CUTOFF * 60 * 1000,
     );
-    const snapshot = await db
+    const reports = db
       .collection("places")
       .doc(placeId)
-      .collection("busynessReports")
-      .where("createdAt", ">=", cutoff)
-      .get();
+      .collection("busynessReports");
+    const [recentSnapshot, historicalSnapshot] = await Promise.all([
+      reports
+        .where("createdAt", ">=", cutoff)
+        .where("createdAt", "<=", Timestamp.fromMillis(currentTime))
+        .get(),
+      reports
+        .where(
+          "createdAt",
+          ">=",
+          Timestamp.fromMillis(currentTime - HISTORY_DAYS * 24 * 60 * 60 * 1000),
+        )
+        .where("createdAt", "<", cutoff)
+        .get(),
+    ]);
+    const currentSlot = timeSlot(formatter, currentTime);
+    const sampleDates = new Set();
+    const historicalReports = readReports(historicalSnapshot).filter(
+      (report) => {
+        const slot = timeSlot(formatter, report.reportedAt);
+        const matches =
+          slot.weekday === currentSlot.weekday &&
+          slot.hour === currentSlot.hour &&
+          slot.date !== currentSlot.date;
+        if (matches) sampleDates.add(slot.date);
+        return matches;
+      },
+    );
 
-    let totalScore = 0;
-    let reportCount = 0;
-    let latestReportAt = null;
-
-    for (const document of snapshot.docs) {
-      const report = document.data();
-      if (!Object.hasOwn(REPORT_SCORES, report.level)) continue;
-      totalScore += REPORT_SCORES[report.level];
-      reportCount++;
-      const reportedAt = report.createdAt.toMillis();
-      if (latestReportAt === null || reportedAt > latestReportAt) {
-        latestReportAt = reportedAt;
-      }
-    }
-
-    let level = "unknown";
-    if (reportCount > 0) {
-      const average = totalScore / reportCount;
-      level = average < 0.5 ? "plenty" : average < 1.5 ? "few" : "full";
-    }
-
+    // A single visit should not be presented as a typical weekly pattern.
+    const hasHistory = historicalReports.length >= MIN_HISTORY_REPORTS &&
+      sampleDates.size >= MIN_HISTORY_DAYS;
     return {
       placeId,
-      level,
-      reportCount,
-      latestReportAt:
-        latestReportAt === null ? null : new Date(latestReportAt).toISOString(),
+      live: summarize(readReports(recentSnapshot)),
+      historical: summarize(hasHistory ? historicalReports : []),
     };
   }
 

@@ -46,28 +46,43 @@ function dedupe(places: Place[]) {
   );
 }
 
-function busynessLabel(state: BusynessState | undefined) {
-  if (!state) return "Loading seating availability...";
-  if (state.status === "error") return "Seating availability is unavailable";
-  if (state.data.level === "unknown") return "No recent reports";
-  return { plenty: "Plenty of seats", few: "Few seats", full: "Full" }[
-    state.data.level
+function busynessLabel(state: BusynessState | undefined, source: "live" | "historical") {
+  const title = source === "live" ? "Live" : "Usually";
+  if (!state) return `${title}: Loading...`;
+  if (state.status === "error") return `${title}: Couldn’t load reports`;
+  const report = state.data[source];
+  if (report.level === "unknown") {
+    return source === "live" ? "Live: No recent reports" : "Usually: Not enough reports yet";
+  }
+  const label = { plenty: "Plenty of seats", few: "Few seats", full: "Full" }[
+    report.level
   ];
+  return source === "historical"
+    ? `Usually ${label.toLowerCase()} at this time`
+    : `Live: ${label}`;
 }
 
-function busynessDetail(state: BusynessState | undefined) {
+function busynessDetail(state: BusynessState | undefined, source: "live" | "historical") {
   if (!state) return "";
   if (state.status === "error") return "Pull down to retry";
-  const { reportCount, latestReportAt } = state.data;
+  const { level, reportCount, latestReportAt } = state.data[source];
+  if (level === "unknown") {
+    return source === "live"
+      ? "No reports in the last hour"
+      : "More reports will help show what’s usual here";
+  }
+  if (source === "historical") {
+    return `${reportCount} past reports around this time of week`;
+  }
   const reports = `${reportCount} ${reportCount === 1 ? "report" : "reports"} in the last hour`;
   return latestReportAt
     ? `${reports} · Latest ${new Date(latestReportAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
     : reports;
 }
 
-function busynessColor(state: BusynessState | undefined, c: Palette) {
+function busynessColor(state: BusynessState | undefined, c: Palette, source: "live" | "historical") {
   if (!state || state.status === "error") return c.muted;
-  switch (state.data.level) {
+  switch (state.data[source].level) {
     case "plenty":
       return c.forest;
     case "few":
@@ -177,7 +192,7 @@ export default function MapScreen() {
                 longitude: place.longitude,
               }}
               title={place.name}
-              description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id])}`}
+              description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id], "live")} · ${busynessLabel(busyness[place.id], "historical")}`}
               pinColor={
                 (place.visibility ?? "public") === "public" ? c.tint : c.forest
               }
@@ -231,20 +246,24 @@ export default function MapScreen() {
               <View style={s.cardMain}>
                 <Text style={s.placeName}>{item.name}</Text>
                 <Text style={s.category}>{formatCategory(item.category)}</Text>
-                <View style={s.busyRow}>
-                  <View
-                    style={[
-                      s.dot,
-                      { backgroundColor: busynessColor(busyness[item.id], c) },
-                    ]}
-                  />
-                  <Text style={s.busyness}>
-                    {busynessLabel(busyness[item.id])}
-                  </Text>
-                </View>
-                <Text style={s.detail}>
-                  {busynessDetail(busyness[item.id])}
-                </Text>
+                {(["live", "historical"] as const).map((source) => (
+                  <View key={source} style={s.reportGroup}>
+                    <View style={s.busyRow}>
+                      <View
+                        style={[
+                          s.dot,
+                          { backgroundColor: busynessColor(busyness[item.id], c, source) },
+                        ]}
+                      />
+                      <Text style={s.busyness}>
+                        {busynessLabel(busyness[item.id], source)}
+                      </Text>
+                    </View>
+                    <Text style={s.detail}>
+                      {busynessDetail(busyness[item.id], source)}
+                    </Text>
+                  </View>
+                ))}
               </View>
               <Text style={s.address}>
                 {shortAddress(item.formattedAddress)}
@@ -316,6 +335,9 @@ const makeStyles = (c: Palette) =>
       color: c.muted,
       marginTop: 2,
     },
+    reportGroup: {
+      backgroundColor: "transparent",
+    },
     busyRow: {
       flexDirection: "row",
       alignItems: "center",
@@ -331,6 +353,7 @@ const makeStyles = (c: Palette) =>
     busyness: {
       fontSize: 13,
       fontWeight: "600",
+      flexShrink: 1,
     },
     detail: {
       fontSize: 12,

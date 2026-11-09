@@ -18,6 +18,6 @@ export async function submitBusynessReport(req, res) {
 }
 
 export async function getBusyness(req, res) {
-  const result = await findBusyness(req.params.placeId);
+  const result = await findBusyness(req.params.placeId, req.query.timeZone);
   res.json({ data: result });
 }
