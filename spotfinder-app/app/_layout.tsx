@@ -113,6 +113,7 @@ function RootLayoutNav() {
               headerBackButtonMenuEnabled: false,
             }}
           />
+          <Stack.Screen name="review/[id]" options={{ title: "Leave a review", headerBackTitle: "Place" }} />
           <Stack.Screen name="modal" options={{ presentation: "modal" }} />
           <Stack.Screen name="account" options={{ title: "Edit profile", headerBackTitle: "Profile" }} />
           <Stack.Screen name="friends" options={{ title: "Friends" }} />

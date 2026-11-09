@@ -13,7 +13,7 @@ export default function BookmarksScreen() {
   return <FlatList
     data={items} keyExtractor={(item) => item.id} contentContainerStyle={s.list}
     showsVerticalScrollIndicator={false} refreshing={loading} onRefresh={() => void refresh()}
-    ListHeaderComponent={error ? <Pressable accessibilityRole="button" onPress={() => void refresh()}><Text accessibilityRole="alert" style={{ color: c.danger }}>{error} Tap to retry.</Text></Pressable> : <Text style={s.caption}>Good spots, kept close.</Text>}
+    ListHeaderComponent={error ? <Pressable accessibilityRole="button" onPress={() => void refresh()}><Text accessibilityRole="alert" style={{ color: c.danger }}>{error} Tap to retry.</Text></Pressable> : undefined}
     renderItem={({ item }) => <Link href={{ pathname: '/place/[id]', params: { id: item.placeId, name: item.placeName, category: item.category, address: item.address } }} asChild>
       <Pressable accessibilityRole="button" style={s.card}>
         <Text style={s.category}>{item.category.replace(/_/g, ' ') || 'a favorite spot'}</Text>

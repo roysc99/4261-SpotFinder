@@ -8,14 +8,31 @@ export type Profile = {
   createdAt: string | null;
   stats: { reviews: number; bookmarks: number; reports: number };
 };
+export type ReviewRatings = {
+  seating: number;
+  outlets: number;
+  wifi: number;
+  quietness: number;
+};
+export type ReviewVisibility = 'public' | 'friends';
+export type ReviewInput = {
+  placeName: string;
+  ratings: ReviewRatings;
+  notes?: string;
+  visibility: ReviewVisibility;
+};
 export type Review = {
   id: string;
   userId: string;
   placeId: string;
   placeName: string;
   authorName: string;
-  rating: number;
-  text: string;
+  ratings?: ReviewRatings;
+  notes?: string;
+  visibility?: ReviewVisibility;
+  // Older saved reviews used a single overall rating and required text.
+  rating?: number;
+  text?: string;
   createdAt: string | null;
 };
 export type Bookmark = {
@@ -35,9 +52,9 @@ export const fetchPlaceActivity = (placeId: string) =>
   apiRequest<{ bookmark: Bookmark | null; review: Review | null }>(`/users/me/places/${encodeURIComponent(placeId)}`);
 export const fetchPlaceReviews = (placeId: string) =>
   apiRequest<Review[]>(`/places/${encodeURIComponent(placeId)}/reviews`);
-export const saveReview = (placeId: string, placeName: string, rating: number, text: string) =>
+export const saveReview = (placeId: string, review: ReviewInput) =>
   apiRequest<Review>(`/places/${encodeURIComponent(placeId)}/reviews`, {
-    method: 'PUT', body: JSON.stringify({ placeName, rating, text }),
+    method: 'PUT', body: JSON.stringify(review),
   });
 export const saveBookmark = (bookmark: Omit<Bookmark, 'id'>) =>
   apiRequest<Bookmark>(`/users/me/bookmarks/${encodeURIComponent(bookmark.placeId)}`, {
