@@ -105,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await updateAuthProfile(credential.user, { displayName: name.trim() });
         // Include the new name in the token used to create the Firestore profile.
         await credential.user.getIdToken(true);
-        await saveProfile(name.trim(), '', username);
+        await saveProfile(name.trim(), username);
       } catch (err) {
         // Keep the new account signed in so a taken username can be corrected.
         setUsernameSetup({ displayName: name.trim(), username, error: accountError(err) });

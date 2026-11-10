@@ -1,4 +1,4 @@
-import { FieldPath, FieldValue } from 'firebase-admin/firestore';
+import { FieldValue } from 'firebase-admin/firestore';
 import { badRequest, normalizeUsername } from '../../utils/validation.js';
 
 const connections = (db, uid) => db.collection('users').doc(uid).collection('friends');
@@ -17,14 +17,11 @@ export function createFriendsService(db, users) {
     const prefix = value.trim().replace(/^@/, '').toLowerCase();
     if (!prefix) return [];
     if (!/^[a-z0-9_]{1,20}$/.test(prefix)) throw badRequest('Search usernames using letters, numbers, or underscores.');
-    const snapshot = await db.collection('usernames').orderBy(FieldPath.documentId())
-      .startAt(prefix).endAt(`${prefix}\uf8ff`).limit(20).get();
-    const matches = snapshot.docs.filter((doc) => doc.data().userId && doc.data().userId !== uid);
-    if (!matches.length) return [];
-    const profiles = await db.getAll(...matches.map((doc) => db.collection('users').doc(doc.data().userId)));
-    return profiles.flatMap((profile, index) => profile.exists && profile.data().username === matches[index].id
-      ? [{ userId: profile.id, displayName: profile.data().displayName || 'SpotFinder member', username: matches[index].id }]
-      : []);
+    const snapshot = await db.collection('users').orderBy('username')
+      .startAt(prefix).endAt(`${prefix}\uf8ff`).limit(21).get();
+    return snapshot.docs.filter((doc) => doc.id !== uid).slice(0, 20).map((doc) => ({
+      userId: doc.id, displayName: doc.data().displayName || 'SpotFinder member', username: doc.data().username,
+    }));
   }
 
   function refs(uid, otherId) {
@@ -60,8 +57,8 @@ export function createFriendsService(db, users) {
 
   async function sendRequest(user, body = {}) {
     const username = normalizeUsername(body.username);
-    const claim = await db.collection('usernames').doc(username).get();
-    const recipientId = claim.data()?.userId;
+    const matches = await db.collection('users').where('username', '==', username).limit(1).get();
+    const recipientId = matches.docs[0]?.id;
     const notFound = () => Object.assign(new Error('No SpotFinder account found with that username.'), { status: 404 });
     if (!recipientId) throw notFound();
     const [own, other] = refs(user.uid, recipientId);

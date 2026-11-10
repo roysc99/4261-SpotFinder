@@ -58,7 +58,6 @@ export default function ProfileScreen() {
         {!!profile?.username && (
           <Text style={s.username}>@{profile.username}</Text>
         )}
-        {!!profile?.bio && <Text style={s.bio}>{profile.bio}</Text>}
       </View>
       {profileError && (
         <View style={s.notice}>
@@ -138,13 +137,6 @@ const makeStyles = (c: Palette) =>
       textAlign: "center",
     },
     username: { fontSize: 14, color: c.tint, fontWeight: "600" },
-    bio: {
-      fontFamily: fonts.serifRegular,
-      fontSize: 16,
-      lineHeight: 23,
-      textAlign: "center",
-      marginTop: 6,
-    },
     member: {
       fontFamily: fonts.hand,
       fontSize: 23,

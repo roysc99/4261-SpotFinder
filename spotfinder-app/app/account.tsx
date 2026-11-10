@@ -53,7 +53,6 @@ function EditProfileForm() {
   const [username, setUsername] = useState(
     profile?.username || usernameSetup?.username || "",
   );
-  const [bio, setBio] = useState(profile?.bio || "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
     usernameSetup?.error ?? null,
@@ -71,7 +70,7 @@ function EditProfileForm() {
     setBusy(true);
     setError(null);
     try {
-      await saveProfile(name.trim(), bio.trim(), username.trim());
+      await saveProfile(name.trim(), username.trim());
       await refreshProfile();
       if (isSetup) setSaved(true);
       else router.back();
@@ -121,18 +120,6 @@ function EditProfileForm() {
         <Text style={{ color: c.muted, fontSize: 12 }}>
           3–20 letters, numbers, or underscores.
         </Text>
-        <AccountField
-          label="Bio"
-          value={bio}
-          onChangeText={setBio}
-          maxLength={280}
-          multiline
-          textAlignVertical="top"
-          style={{ minHeight: 120 }}
-          editable={!busy}
-          placeholder="Favorite study spot, go-to coffee order…"
-        />
-        <Text style={{ color: c.muted, fontSize: 12 }}>{bio.length}/280</Text>
         <AccountField
           label="Email"
           value={user?.email || ""}

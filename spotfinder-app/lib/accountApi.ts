@@ -5,7 +5,6 @@ export type Profile = {
   displayName: string;
   username: string | null;
   email: string;
-  bio: string;
   createdAt: string | null;
   stats: { reviews: number; bookmarks: number; reports: number };
 };
@@ -71,8 +70,8 @@ export type FriendActivity = {
 export type FriendsFeed = { friendCount: number; picks: FriendPick[]; activity: FriendActivity[] };
 
 export const fetchProfile = () => apiRequest<Profile>('/users/me');
-export const saveProfile = (displayName: string, bio: string, username: string) =>
-  apiRequest<Profile>('/users/me', { method: 'PATCH', body: JSON.stringify({ displayName, username, bio }) });
+export const saveProfile = (displayName: string, username: string) =>
+  apiRequest<Profile>('/users/me', { method: 'PATCH', body: JSON.stringify({ displayName, username }) });
 export const fetchMyReviews = () => apiRequest<Review[]>('/users/me/reviews');
 export const fetchBookmarks = () => apiRequest<Bookmark[]>('/users/me/bookmarks');
 export const fetchPlaceActivity = (placeId: string) =>
