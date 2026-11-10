@@ -23,5 +23,5 @@ export function useAccountList<T>(load: () => Promise<T[]>) {
     void refresh();
     return () => { request.current++; };
   }, [refresh]));
-  return { items, loading, error, refresh };
+  return { items, setItems, loading, error, refresh };
 }

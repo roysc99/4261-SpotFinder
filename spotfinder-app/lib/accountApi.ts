@@ -83,6 +83,8 @@ export const saveReview = (placeId: string, review: ReviewInput) =>
   apiRequest<Review>(`/places/${encodeURIComponent(placeId)}/reviews`, {
     method: 'PUT', body: JSON.stringify(review),
   });
+export const deleteReview = (placeId: string) =>
+  apiRequest<null>(`/places/${encodeURIComponent(placeId)}/reviews`, { method: 'DELETE' });
 export const saveBookmark = (bookmark: Omit<Bookmark, 'id'>) =>
   apiRequest<Bookmark>(`/users/me/bookmarks/${encodeURIComponent(bookmark.placeId)}`, {
     method: 'PUT', body: JSON.stringify(bookmark),

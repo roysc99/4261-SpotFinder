@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { AccountButton, AccountField } from '@/components/AccountControls';
+import DeleteReviewButton from '@/components/DeleteReviewButton';
 import { Text, View } from '@/components/Themed';
 import { REVIEW_CATEGORIES } from '@/constants/reviews';
 import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
@@ -34,6 +35,7 @@ export default function ReviewScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const request = useRef(0);
 
   const load = useCallback(async () => {
@@ -64,7 +66,7 @@ export default function ReviewScreen() {
   }, [load]);
 
   const publish = async () => {
-    if (!id || saving || loading || loadError) return;
+    if (!id || saving || deleting || loading || loadError) return;
     if (REVIEW_CATEGORIES.some(({ key }) => ratings[key] < 1 || ratings[key] > 5)) {
       setError('Choose a rating for all four categories.');
       return;
@@ -83,7 +85,7 @@ export default function ReviewScreen() {
     }
   };
 
-  const disabled = loading || saving || !!loadError;
+  const disabled = loading || saving || deleting || !!loadError;
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: hasReview ? 'Edit review' : 'Leave a review', headerBackTitle: 'Place' }} />
@@ -157,7 +159,11 @@ export default function ReviewScreen() {
             <Text style={s.caption}>{visibility === 'public' ? 'Visible to everyone on SpotFinder.' : 'Visible to you and your friends.'}</Text>
           </View>
           {error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-          <AccountButton title={hasReview ? 'Save changes' : 'Publish review'} busy={saving} disabled={loading || !!loadError} onPress={() => void publish()} />
+          <AccountButton title={hasReview ? 'Save changes' : 'Publish review'} busy={saving} disabled={loading || deleting || !!loadError} onPress={() => void publish()} />
+          {hasReview && <DeleteReviewButton placeId={id} disabled={loading || saving || !!loadError} onBusyChange={setDeleting} onDeleted={() => {
+            if (router.canGoBack()) router.back();
+            else router.replace({ pathname: '/place/[id]', params: { id, name } });
+          }} />}
         </ScrollView>
       )}
     </KeyboardAvoidingView>

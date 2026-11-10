@@ -5,6 +5,34 @@ import { acceptedFriendIds } from '../friends/friends.service.js';
 
 export function createReviewsService(db, users) {
   const userReviews = (uid) => db.collection('users').doc(uid).collection('reviews');
+  const pendingDeletes = new Map();
+
+  function deleteReview(uid, placeId) {
+    validId(placeId);
+    const key = JSON.stringify([uid, placeId]);
+    if (pendingDeletes.has(key)) return pendingDeletes.get(key);
+    const operation = (async () => {
+      const ownRef = userReviews(uid).doc(placeId);
+      const placeReviewRef = db.collection('places').doc(placeId).collection('reviews').doc(uid);
+      // Block new interactions and edits until the old conversation is removed.
+      await db.runTransaction(async (transaction) => {
+        await transaction.get(placeReviewRef);
+        transaction.set(placeReviewRef, { deleting: true, visibility: 'deleted' }, { merge: true });
+      });
+      const cleanup = await Promise.allSettled([
+        db.recursiveDelete(placeReviewRef.collection('likes')),
+        db.recursiveDelete(placeReviewRef.collection('comments')),
+      ]);
+      const failed = cleanup.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
+      const batch = db.batch();
+      batch.delete(ownRef);
+      batch.delete(placeReviewRef);
+      await batch.commit();
+    })().finally(() => pendingDeletes.delete(key));
+    pendingDeletes.set(key, operation);
+    return operation;
+  }
 
   async function listUserReviews(uid) {
     const snapshot = await userReviews(uid).orderBy('createdAt', 'desc').limit(100).get();
@@ -45,6 +73,7 @@ export function createReviewsService(db, users) {
     const placeReviewRef = place.collection('reviews').doc(user.uid);
     await db.runTransaction(async (transaction) => {
       const [existing, author, placeReview] = await Promise.all([transaction.get(ownRef), transaction.get(profile), transaction.get(placeReviewRef)]);
+      if (placeReview.data()?.deleting) throw Object.assign(new Error('This review is being deleted. Try again shortly.'), { status: 409 });
       const review = {
         userId: user.uid, placeId, placeName, ratings, notes, visibility: body.visibility,
         authorName: author.data().displayName,
@@ -85,5 +114,5 @@ export function createReviewsService(db, users) {
     return visible.slice(0, 50);
   }
 
-  return { listUserReviews, getUserReview, saveReview, listPlaceReviews };
+  return { listUserReviews, getUserReview, saveReview, deleteReview, listPlaceReviews };
 }

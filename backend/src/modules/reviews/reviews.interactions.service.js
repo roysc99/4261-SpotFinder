@@ -15,7 +15,7 @@ export function createReviewInteractionsService(db, users) {
   async function requireAccess(transaction, uid, placeId, reviewerId) {
     const ref = reviewRef(placeId, reviewerId);
     const snapshot = await transaction.get(ref);
-    if (!snapshot.exists) throw Object.assign(new Error('This review is no longer available.'), { status: 404 });
+    if (!snapshot.exists || snapshot.data().deleting) throw Object.assign(new Error('This review is no longer available.'), { status: 404 });
     const review = snapshot.data();
     if (review.visibility === undefined || review.visibility === 'public') return { ref, review };
     if (review.visibility === 'friends') {

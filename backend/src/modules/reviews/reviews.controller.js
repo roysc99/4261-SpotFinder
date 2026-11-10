@@ -45,3 +45,8 @@ export async function savePlaceReview(req, res) {
   const review = await reviews.saveReview(req.user, req.params.placeId, req.body);
   res.json({ data: review });
 }
+
+export async function deleteMyPlaceReview(req, res) {
+  await reviews.deleteReview(req.user.uid, req.params.placeId);
+  res.json({ data: null });
+}

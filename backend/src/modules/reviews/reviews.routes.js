@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { getMyReviews, getPlaceReviews, savePlaceReview, getReviewSocial, likeReview, unlikeReview, getReviewComments, addReviewComment, deleteReviewComment } from './reviews.controller.js';
+import { getMyReviews, getPlaceReviews, savePlaceReview, deleteMyPlaceReview, getReviewSocial, likeReview, unlikeReview, getReviewComments, addReviewComment, deleteReviewComment } from './reviews.controller.js';
 
 const router = Router();
 
 router.get('/users/me/reviews', getMyReviews);
 router.get('/places/:placeId/reviews', getPlaceReviews);
 router.put('/places/:placeId/reviews', savePlaceReview);
+router.delete('/places/:placeId/reviews', deleteMyPlaceReview);
 router.get('/places/:placeId/reviews/:reviewerId/social', getReviewSocial);
 router.put('/places/:placeId/reviews/:reviewerId/likes/me', likeReview);
 router.delete('/places/:placeId/reviews/:reviewerId/likes/me', unlikeReview);

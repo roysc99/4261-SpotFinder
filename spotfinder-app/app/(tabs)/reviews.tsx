@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet } from 'react-native';
 import ReviewDetails from '@/components/ReviewDetails';
 import ReviewInteractions from '@/components/ReviewInteractions';
+import DeleteReviewButton from '@/components/DeleteReviewButton';
 import { Text, View } from '@/components/Themed';
 import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 import { useAccountList } from '@/hooks/useAccountList';
@@ -11,7 +12,7 @@ import { fetchMyReviews } from '@/lib/accountApi';
 export default function ReviewsScreen() {
   const c = useTheme();
   const s = useMemo(() => makeStyles(c), [c]);
-  const { items, loading, error, refresh } = useAccountList(fetchMyReviews);
+  const { items, setItems, loading, error, refresh } = useAccountList(fetchMyReviews);
   return <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={100}>
     <Stack.Screen options={{ title: 'My Reviews' }} />
     <FlatList
@@ -30,6 +31,7 @@ export default function ReviewsScreen() {
         </Pressable>
         </Link>
         <ReviewInteractions placeId={item.placeId} reviewerId={item.userId} initialSocial={item.social} />
+        <DeleteReviewButton placeId={item.placeId} disabled={loading} onDeleted={() => setItems((current) => current.filter((review) => review.id !== item.id))} />
       </View>}
       ListEmptyComponent={!loading && !error ? <View style={s.empty}>
         <Text style={s.emptyTitle}>Your story starts with a spot.</Text>
