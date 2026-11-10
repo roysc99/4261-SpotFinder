@@ -121,14 +121,9 @@ export default function PlaceDetailsScreen() {
                           </Text>
                         </View>
                       )}
-                      {(isLive || report.level !== "unknown") && (
+                      {isLive && report.latestReportAt && (
                         <Text style={s.caption}>
-                          {report.reportCount}{" "}
-                          {report.reportCount === 1 ? "report" : "reports"}{" "}
-                          {isLive ? "in the last hour" : "from past weeks at this time"}
-                          {isLive && report.latestReportAt
-                            ? ` · Latest ${new Date(report.latestReportAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
-                            : ''}
+                          Latest report: {new Date(report.latestReportAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                         </Text>
                       )}
                     </>

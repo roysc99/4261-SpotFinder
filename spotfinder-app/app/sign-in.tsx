@@ -23,6 +23,7 @@ export default function SignInScreen() {
   const { signIn, signUp, resetPassword, setupError } = useAuth();
   const [mode, setMode] = useState<Mode>("sign-in");
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -48,6 +49,8 @@ export default function SignInScreen() {
     if (mode === "sign-up") {
       if (!name.trim() || name.trim().length > 60)
         return setError("Enter a name between 1 and 60 characters.");
+      if (!/^[a-z0-9_]{3,20}$/.test(username.trim().toLowerCase().replace(/^@/, '')))
+        return setError("Username must be 3–20 characters using letters, numbers, or underscores.");
       if (password.length < 8)
         return setError("Use at least 8 characters for your password.");
       if (password !== confirmPassword)
@@ -63,7 +66,7 @@ export default function SignInScreen() {
           "If an account exists for this email, you’ll receive a password reset link.",
         );
       } else if (mode === "sign-up") {
-        await signUp(name, email, password);
+        await signUp(name, username, email, password);
       } else {
         await signIn(email, password);
       }
@@ -104,6 +107,7 @@ export default function SignInScreen() {
                 : "Your favorite spots and field notes are waiting."}
           </Text>
           {mode === "sign-up" && (
+            <>
             <AccountField
               label="Your name"
               value={name}
@@ -112,6 +116,19 @@ export default function SignInScreen() {
               autoComplete="name"
               editable={!busy}
             />
+            <AccountField
+              label="Username"
+              value={username}
+              onChangeText={setUsername}
+              maxLength={21}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="username-new"
+              placeholder="your_username"
+              editable={!busy}
+            />
+            <Text style={s.hint}>3–20 letters, numbers, or underscores.</Text>
+            </>
           )}
           <AccountField
             label="Email"

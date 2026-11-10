@@ -63,7 +63,7 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const { user, loading } = useAuth();
+  const { user, profile, profileError, loading } = useAuth();
   const colorScheme = useColorScheme();
   const isDark = colorScheme === "dark";
   const c = isDark ? Colors.dark : Colors.light;
@@ -81,7 +81,7 @@ function RootLayoutNav() {
     },
   };
 
-  if (loading) {
+  if (loading || (user && !profile && !profileError)) {
     return (
       <View style={{ flex: 1, backgroundColor: c.background, justifyContent: 'center', alignItems: 'center' }}>
         <ActivityIndicator size="large" color={c.tint} accessibilityLabel="Loading your account" />
@@ -104,6 +104,8 @@ function RootLayoutNav() {
           <Stack.Screen name="sign-in" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!!user}>
+          <Stack.Screen name="account" options={{ title: profile?.username ? 'Edit profile' : 'Choose a username', headerBackTitle: 'Profile' }} />
+          <Stack.Protected guard={!!profile?.username}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="place/[id]"
@@ -115,8 +117,9 @@ function RootLayoutNav() {
           />
           <Stack.Screen name="review/[id]" options={{ title: "Leave a review", headerBackTitle: "Place" }} />
           <Stack.Screen name="modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="account" options={{ title: "Edit profile", headerBackTitle: "Profile" }} />
           <Stack.Screen name="friends" options={{ title: "Friends" }} />
+          <Stack.Screen name="manage-friends" options={{ title: "Friends", headerBackTitle: "Profile" }} />
+          </Stack.Protected>
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

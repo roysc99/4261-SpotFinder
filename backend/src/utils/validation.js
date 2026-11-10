@@ -16,3 +16,11 @@ export function text(value, label, max, optional = false) {
   }
   return value.trim();
 }
+
+export function normalizeUsername(value) {
+  const username = text(value, 'Username', 21).replace(/^@/, '').toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
+    throw badRequest('Username must be 3–20 characters using letters, numbers, or underscores.');
+  }
+  return username;
+}

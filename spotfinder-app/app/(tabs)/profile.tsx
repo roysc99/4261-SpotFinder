@@ -25,7 +25,6 @@ export default function ProfileScreen() {
   const stats = [
     { value: profile?.stats.reviews, label: 'Reviews' },
     { value: profile?.stats.bookmarks, label: 'Saved spots' },
-    { value: profile?.stats.reports, label: 'Reports' },
   ];
 
   return (
@@ -33,7 +32,7 @@ export default function ProfileScreen() {
       <View style={s.header}>
         <Avatar name={profile?.displayName || user?.displayName || 'Member'} size={96} />
         <Text style={s.name}>{profile?.displayName || user?.displayName || 'Your profile'}</Text>
-        <Text style={s.email}>{user?.email}</Text>
+        {!!profile?.username && <Text style={s.username}>@{profile.username}</Text>}
         {!!profile?.bio && <Text style={s.bio}>{profile.bio}</Text>}
         <Text style={s.member}>your corner of the neighborhood</Text>
       </View>
@@ -52,7 +51,8 @@ export default function ProfileScreen() {
           { label: 'Edit profile', icon: '✎', route: '/account' as const },
           { label: 'My reviews', icon: '☆', route: '/(tabs)/reviews' as const },
           { label: 'Saved places', icon: '⌑', route: '/(tabs)/bookmarks' as const },
-        ].map((item, index) => <Pressable key={item.label} accessibilityRole="button" onPress={() => router.push(item.route)} style={({ pressed }) => [s.menuItem, index === 2 && { borderBottomWidth: 0 }, pressed && { backgroundColor: c.chip }]}>
+          { label: 'Friends', icon: '♡', route: '/manage-friends' as const },
+        ].map((item, index) => <Pressable key={item.label} accessibilityRole="button" onPress={() => router.push(item.route)} style={({ pressed }) => [s.menuItem, index === 3 && { borderBottomWidth: 0 }, pressed && { backgroundColor: c.chip }]}>
           <Text style={s.icon}>{item.icon}</Text><Text style={s.menuLabel}>{item.label}</Text><Text style={s.chevron}>›</Text>
         </Pressable>)}
       </View>
@@ -66,7 +66,7 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   container: { padding: 20, gap: 20, paddingBottom: 40 },
   header: { alignItems: 'center', marginTop: 12, gap: 6, backgroundColor: 'transparent' },
   name: { fontFamily: fonts.serif, fontSize: 26, marginTop: 10, textAlign: 'center' },
-  email: { fontSize: 14, color: c.muted },
+  username: { fontSize: 14, color: c.tint, fontWeight: '600' },
   bio: { fontFamily: fonts.serifRegular, fontSize: 16, lineHeight: 23, textAlign: 'center', marginTop: 6 },
   member: { fontFamily: fonts.hand, fontSize: 23, color: c.forest, marginTop: 8 },
   statsRow: { flexDirection: 'row', backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.lg, paddingVertical: 18, ...cardShadow },

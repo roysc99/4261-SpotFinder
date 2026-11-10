@@ -1,13 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Switch } from 'react-native';
 import { AccountButton } from './AccountControls';
 import Stars from './Stars';
 import { Text, View } from './Themed';
 import { REVIEW_CATEGORIES } from '@/constants/reviews';
 import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 import { accountError, useAuth } from '@/contexts/AuthContext';
-import { fetchPlaceActivity, fetchPlaceReviews, removeBookmark, saveBookmark, type Review } from '@/lib/accountApi';
+import { fetchPlaceActivity, fetchPlaceReviews, removeBookmark, saveBookmark, type Review, type ReviewVisibility } from '@/lib/accountApi';
 
 type Props = { placeId: string; placeName: string; category: string; address: string; children?: ReactNode };
 
@@ -17,6 +17,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
   const { refreshProfile } = useAuth();
   const [saved, setSaved] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>('public');
   const [visibleReviewCount, setVisibleReviewCount] = useState(2);
   const [hasReview, setHasReview] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -26,22 +27,25 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
   const request = useRef(0);
   const c = useTheme();
   const s = useMemo(() => makeStyles(c), [c]);
+  const filteredReviews = useMemo(() => reviews.filter((review) => reviewVisibility === 'public'
+    ? (review.visibility ?? 'public') === 'public'
+    : review.isFriend === true), [reviews, reviewVisibility]);
   const ratings = useMemo(() => ({
-    overall: average(reviews.map(({ ratings, rating }) => ratings
+    overall: average(filteredReviews.map(({ ratings, rating }) => ratings
       ? average(REVIEW_CATEGORIES.map(({ key }) => ratings[key]))
       : rating ?? null).filter((value): value is number => value !== null)),
     categories: REVIEW_CATEGORIES.map(({ key, label }) => ({
-      key, label, value: average(reviews.flatMap((review) => review.ratings ? [review.ratings[key]] : [])),
+      key, label, value: average(filteredReviews.flatMap((review) => review.ratings ? [review.ratings[key]] : [])),
     })),
-  }), [reviews]);
-  const writtenReviews = reviews.filter((review) => (review.notes ?? review.text ?? '').trim());
+  }), [filteredReviews]);
+  const writtenReviews = filteredReviews.filter((review) => (review.notes ?? review.text ?? '').trim());
   const hasMoreReviews = visibleReviewCount < writtenReviews.length;
 
   const load = useCallback(async () => {
     const version = ++request.current;
     setLoading(true); setLoadError(null);
     try {
-      const [activity, latestReviews] = await Promise.all([fetchPlaceActivity(placeId), fetchPlaceReviews(placeId)]);
+      const [activity, latestReviews] = await Promise.all([fetchPlaceActivity(placeId), fetchPlaceReviews(placeId, reviewVisibility)]);
       if (version !== request.current) return;
       setSaved(!!activity.bookmark);
       setHasReview(!!activity.review);
@@ -51,7 +55,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
     } finally {
       if (version === request.current) setLoading(false);
     }
-  }, [placeId]);
+  }, [placeId, reviewVisibility]);
   useFocusEffect(useCallback(() => {
     void load();
     return () => { request.current++; };
@@ -71,7 +75,20 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
 
   return <>
     <View style={s.card}>
-      <Text style={s.title}>Ratings</Text>
+      <View style={s.ratingsHeading}>
+        <Text style={s.title}>Ratings</Text>
+        <View style={s.visibilityToggle}>
+          <Text style={[s.filterText, reviewVisibility === 'public' && { color: c.tint }]}>Public</Text>
+          <Switch
+            accessibilityLabel="Show ratings and reviews from friends"
+            value={reviewVisibility === 'friends'}
+            onValueChange={(friendsOnly) => { setReviewVisibility(friendsOnly ? 'friends' : 'public'); setVisibleReviewCount(2); }}
+            trackColor={{ false: c.border, true: c.tint }}
+            ios_backgroundColor={c.border}
+          />
+          <Text style={[s.filterText, reviewVisibility === 'friends' && { color: c.tint }]}>Friends only</Text>
+        </View>
+      </View>
       {loading && <Text style={s.caption}>Loading reviews…</Text>}
       {loadError && <>
         <Text accessibilityRole="alert" style={s.error}>{loadError}</Text>
@@ -79,7 +96,7 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
       </>}
       {!loading && !loadError && <>
         <View style={s.overall}>
-          <Text style={s.author}>Overall ({reviews.length})</Text>
+          <Text style={s.author}>Overall ({filteredReviews.length})</Text>
           {ratings.overall !== null ? <Stars rating={ratings.overall} size={20} showNumber /> : <Text style={s.caption}>No ratings yet</Text>}
         </View>
         <View style={s.categories}>
@@ -90,7 +107,9 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
         </View>
         <View style={s.notes}>
           <Text style={s.title}>Reviews</Text>
-          {writtenReviews.length === 0 && <Text style={s.caption}>{reviews.length ? 'No written reviews yet.' : 'No reviews yet. Yours could be the first.'}</Text>}
+          {writtenReviews.length === 0 && <Text style={s.caption}>{filteredReviews.length
+            ? 'No written reviews yet.'
+            : reviewVisibility === 'friends' ? 'No reviews from friends yet.' : 'No public reviews yet. Yours could be the first.'}</Text>}
           {writtenReviews.slice(0, visibleReviewCount).map((review) => <View key={review.userId} style={s.review}>
             <View style={s.reviewHeading}>
               <Text style={s.author}>{review.authorName}</Text>
@@ -126,6 +145,9 @@ export default function PlaceAccountActions({ placeId, placeName, category, addr
 const makeStyles = (c: Palette) => StyleSheet.create({
   card: { backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, padding: 12, gap: 10, ...cardShadow },
   title: { fontFamily: fonts.serif, fontSize: 18 },
+  ratingsHeading: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: 'transparent' },
+  visibilityToggle: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'transparent' },
+  filterText: { color: c.muted, fontSize: 12, fontWeight: '600' },
   caption: { color: c.muted, fontSize: 12, lineHeight: 17 },
   error: { color: c.danger, lineHeight: 21 },
   overall: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6, backgroundColor: 'transparent' },

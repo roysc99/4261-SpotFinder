@@ -6,6 +6,7 @@ import { createRequireAuth } from '../middleware/auth.js';
 import usersRouter from '../modules/users/users.routes.js';
 import reviewsRouter from '../modules/reviews/reviews.routes.js';
 import bookmarksRouter from '../modules/bookmarks/bookmarks.routes.js';
+import friendsRouter from '../modules/friends/friends.routes.js';
 
 const router = Router();
 
@@ -17,5 +18,6 @@ router.use('/places', busynessRouter);
 router.use(reviewsRouter);
 router.use(bookmarksRouter);
 router.use('/users', usersRouter);
+router.use('/users', friendsRouter);
 
 export default router;

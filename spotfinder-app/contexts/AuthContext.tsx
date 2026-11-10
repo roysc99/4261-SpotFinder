@@ -4,7 +4,7 @@ import {
   type User,
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { fetchProfile, type Profile } from '@/lib/accountApi';
+import { fetchProfile, saveProfile, type Profile } from '@/lib/accountApi';
 import { getFirebaseAuth } from '@/lib/firebaseAuth';
 
 export function accountError(error: unknown) {
@@ -31,9 +31,10 @@ type AuthContextValue = {
   loading: boolean;
   setupError: string | null;
   profileError: string | null;
+  usernameSetup: { displayName: string; username: string; error: string } | null;
   refreshProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
+  signUp: (name: string, username: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
 };
@@ -45,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [setupError, setSetupError] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const [usernameSetup, setUsernameSetup] = useState<AuthContextValue['usernameSetup']>(null);
   const authenticating = useRef(false);
   const sessionVersion = useRef(0);
 
@@ -57,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (version !== sessionVersion.current) return;
       setProfile(result);
       setProfileError(null);
+      if (result.username) setUsernameSetup(null);
     } catch (error) {
       if (version === sessionVersion.current) setProfileError(accountError(error));
     }
@@ -84,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = async (email: string, password: string) => {
     authenticating.current = true;
+    setUsernameSetup(null);
     try {
       await signInWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
     } finally {
@@ -92,13 +96,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signUp = async (name: string, email: string, password: string) => {
+  const signUp = async (name: string, username: string, email: string, password: string) => {
     authenticating.current = true;
+    setUsernameSetup(null);
     try {
       const credential = await createUserWithEmailAndPassword(getFirebaseAuth(), email.trim(), password);
-      await updateAuthProfile(credential.user, { displayName: name.trim() });
-      // Include the new name in the token used to create the Firestore profile.
-      await credential.user.getIdToken(true);
+      try {
+        await updateAuthProfile(credential.user, { displayName: name.trim() });
+        // Include the new name in the token used to create the Firestore profile.
+        await credential.user.getIdToken(true);
+        await saveProfile(name.trim(), '', username);
+      } catch (err) {
+        // Keep the new account signed in so a taken username can be corrected.
+        setUsernameSetup({ displayName: name.trim(), username, error: accountError(err) });
+      }
     } finally {
       authenticating.current = false;
       await syncSession(getFirebaseAuth().currentUser);
@@ -107,12 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     await firebaseSignOut(getFirebaseAuth());
+    setUsernameSetup(null);
     await syncSession(null);
   };
 
   return (
     <AuthContext.Provider value={{
-      user, profile, loading, setupError, profileError, refreshProfile, signIn, signUp, signOut,
+      user, profile, loading, setupError, profileError, usernameSetup, refreshProfile, signIn, signUp, signOut,
       resetPassword: (email) => sendPasswordResetEmail(getFirebaseAuth(), email.trim()),
     }}>
       {children}

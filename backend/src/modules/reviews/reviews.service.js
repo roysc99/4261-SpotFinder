@@ -1,6 +1,7 @@
 import { FieldValue } from 'firebase-admin/firestore';
 import { serialize } from '../../utils/firestore.js';
 import { badRequest, text, validId } from '../../utils/validation.js';
+import { acceptedFriendIds } from '../friends/friends.service.js';
 
 export function createReviewsService(db, users) {
   const userReviews = (uid) => db.collection('users').doc(uid).collection('reviews');
@@ -50,28 +51,26 @@ export function createReviewsService(db, users) {
     return serialize(await ownRef.get());
   }
 
-  async function listPlaceReviews(placeId, viewerId) {
+  async function listPlaceReviews(placeId, viewerId, audience) {
     validId(placeId);
+    if (audience !== undefined && !['public', 'friends'].includes(audience)) throw badRequest('Review audience must be public or friends.');
+    const friendIds = await acceptedFriendIds(db, viewerId);
     const visible = [];
     let cursor;
     while (visible.length < 50) {
       let query = db.collection('places').doc(placeId).collection('reviews').orderBy('createdAt', 'desc').limit(50);
       if (cursor) query = query.startAfter(cursor);
       const snapshot = await query.get();
-      const page = await Promise.all(snapshot.docs.map(async (doc) => {
+      const page = snapshot.docs.map((doc) => {
         const review = serialize(doc);
+        const isFriend = review.userId !== viewerId && friendIds.has(review.userId);
+        const isOwn = review.userId === viewerId;
         // Reviews created before privacy settings were introduced were public.
-        if (review.visibility === undefined || review.visibility === 'public' || review.userId === viewerId) {
-          return review;
-        }
-        if (review.visibility !== 'friends' || !viewerId) return null;
-        const [authorFriend, viewerFriend] = await Promise.all([
-          db.collection('users').doc(review.userId).collection('friends').doc(viewerId).get(),
-          db.collection('users').doc(viewerId).collection('friends').doc(review.userId).get(),
-        ]);
-        const accepted = authorFriend.data()?.status === 'accepted' && viewerFriend.data()?.status === 'accepted';
-        return accepted ? review : null;
-      }));
+        const isPublic = review.visibility === undefined || review.visibility === 'public';
+        const allowed = isPublic || (review.visibility === 'friends' && (isFriend || isOwn));
+        if (!allowed || (audience === 'public' && !isPublic) || (audience === 'friends' && !isFriend)) return null;
+        return { ...review, isFriend };
+      });
       visible.push(...page.filter((review) => review !== null));
       if (snapshot.docs.length < 50) break;
       cursor = snapshot.docs.at(-1);

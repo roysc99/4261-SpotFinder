@@ -11,7 +11,7 @@ export async function getMyReviews(req, res) {
 }
 
 export async function getPlaceReviews(req, res) {
-  const result = await reviews.listPlaceReviews(req.params.placeId, req.user.uid);
+  const result = await reviews.listPlaceReviews(req.params.placeId, req.user.uid, req.query.audience);
   res.json({ data: result });
 }
 
