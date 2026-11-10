@@ -9,15 +9,15 @@ import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/t
 import { accountError, useAuth } from '@/contexts/AuthContext';
 import { fetchPlaceActivity, fetchPlaceReviews, removeBookmark, saveBookmark, type Review, type ReviewVisibility } from '@/lib/accountApi';
 
-type Props = { placeId: string; placeName: string; category: string; address: string; children?: ReactNode };
+type Props = { placeId: string; placeName: string; category: string; address: string; children?: ReactNode; initialReviewVisibility?: ReviewVisibility };
 
 const average = (values: number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 
-export default function PlaceAccountActions({ placeId, placeName, category, address, children }: Props) {
+export default function PlaceAccountActions({ placeId, placeName, category, address, children, initialReviewVisibility = 'public' }: Props) {
   const { refreshProfile } = useAuth();
   const [saved, setSaved] = useState(false);
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>('public');
+  const [reviewVisibility, setReviewVisibility] = useState<ReviewVisibility>(initialReviewVisibility);
   const [visibleReviewCount, setVisibleReviewCount] = useState(2);
   const [hasReview, setHasReview] = useState(false);
   const [loading, setLoading] = useState(true);

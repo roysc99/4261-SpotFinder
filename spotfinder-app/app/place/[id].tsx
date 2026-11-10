@@ -17,11 +17,13 @@ export default function PlaceDetailsScreen() {
     name?: string | string[];
     category?: string | string[];
     address?: string | string[];
+    reviewAudience?: string | string[];
   }>();
   const id = first(params.id);
   const name = first(params.name) || "Place details";
   const category = (first(params.category) || "Place").replace(/_/g, " ");
   const address = first(params.address);
+  const reviewAudience = first(params.reviewAudience) === 'friends' ? 'friends' : 'public';
   const { states, loading, refresh } = usePlaceBusyness(id ? [{ id }] : []);
   const state = id ? states[id] : undefined;
   const summary = state?.status === "ready" ? state.data : undefined;
@@ -133,7 +135,7 @@ export default function PlaceDetailsScreen() {
             })}
           </View>
 
-          <PlaceAccountActions key={id} placeId={id} placeName={name} category={category} address={address || ''}>
+          <PlaceAccountActions key={`${id}:${reviewAudience}`} placeId={id} placeName={name} category={category} address={address || ''} initialReviewVisibility={reviewAudience}>
             <Pressable
               accessibilityRole="link"
               onPress={() => void openMaps()}

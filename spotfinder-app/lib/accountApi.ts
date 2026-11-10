@@ -32,6 +32,7 @@ export type Review = {
   notes?: string;
   visibility?: ReviewVisibility;
   isFriend?: boolean;
+  social?: ReviewSocial;
   // Older saved reviews used a single overall rating and required text.
   rating?: number;
   text?: string;
@@ -46,6 +47,28 @@ export type Bookmark = {
 };
 export type Friend = { userId: string; displayName: string; username: string | null };
 export type Friendships = { friends: Friend[]; incoming: Friend[]; outgoing: Friend[] };
+export type ReviewSocial = { likeCount: number; commentCount: number; likedByMe: boolean };
+export type ReviewComment = { id: string; userId: string; text: string; createdAt: string | null; author: Friend; canDelete: boolean };
+export type ReviewCommentPage = { social: ReviewSocial; comments: ReviewComment[]; nextCursor: string | null };
+export type FriendPick = {
+  placeId: string;
+  placeName: string;
+  friends: Friend[];
+  ratingSummary: Record<'overall' | keyof ReviewRatings, number | null> & { reviewCount: number };
+};
+export type FriendActivity = {
+  id: string;
+  placeId: string;
+  placeName: string;
+  author: Friend;
+  ratings: Record<keyof ReviewRatings, number | null>;
+  overall: number | null;
+  visibility: ReviewVisibility;
+  createdAt: string | null;
+  updatedAt: string | null;
+  social: ReviewSocial;
+};
+export type FriendsFeed = { friendCount: number; picks: FriendPick[]; activity: FriendActivity[] };
 
 export const fetchProfile = () => apiRequest<Profile>('/users/me');
 export const saveProfile = (displayName: string, bio: string, username: string) =>
@@ -76,3 +99,17 @@ export const acceptFriendRequest = (userId: string) =>
   apiRequest<null>(`/users/me/friend-requests/${encodeURIComponent(userId)}/accept`, { method: 'POST' });
 export const removeFriendConnection = (userId: string) =>
   apiRequest<null>(`/users/me/friends/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+
+export const fetchFriendsFeed = () => apiRequest<FriendsFeed>('/users/me/friends/feed');
+const reviewInteractionPath = (placeId: string, reviewerId: string) =>
+  `/places/${encodeURIComponent(placeId)}/reviews/${encodeURIComponent(reviewerId)}`;
+export const fetchReviewSocial = (placeId: string, reviewerId: string) =>
+  apiRequest<ReviewSocial>(`${reviewInteractionPath(placeId, reviewerId)}/social`);
+export const setReviewLike = (placeId: string, reviewerId: string, liked: boolean) =>
+  apiRequest<ReviewSocial>(`${reviewInteractionPath(placeId, reviewerId)}/likes/me`, { method: liked ? 'PUT' : 'DELETE' });
+export const fetchReviewComments = (placeId: string, reviewerId: string, after?: string) =>
+  apiRequest<ReviewCommentPage>(`${reviewInteractionPath(placeId, reviewerId)}/comments${after ? `?after=${encodeURIComponent(after)}` : ''}`);
+export const addReviewComment = (placeId: string, reviewerId: string, text: string) =>
+  apiRequest<{ social: ReviewSocial; comment: ReviewComment }>(`${reviewInteractionPath(placeId, reviewerId)}/comments`, { method: 'POST', body: JSON.stringify({ text }) });
+export const deleteReviewComment = (placeId: string, reviewerId: string, commentId: string) =>
+  apiRequest<ReviewSocial>(`${reviewInteractionPath(placeId, reviewerId)}/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' });

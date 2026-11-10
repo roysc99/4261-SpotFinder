@@ -1,8 +1,14 @@
 import { db } from '../../config/firebase.js';
 import { createUsersService } from '../users/users.service.js';
 import { createFriendsService } from './friends.service.js';
+import { createFriendsFeedService } from './friends.feed.service.js';
 
 const friends = createFriendsService(db, createUsersService(db));
+const feed = createFriendsFeedService(db);
+
+export async function getFriendsFeed(req, res) {
+  res.json({ data: await feed.getFeed(req.user.uid) });
+}
 
 export async function searchFriendAccounts(req, res) {
   res.json({ data: await friends.searchUsers(req.user.uid, req.query.username) });

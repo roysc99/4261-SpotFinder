@@ -8,7 +8,14 @@ export function createReviewsService(db, users) {
 
   async function listUserReviews(uid) {
     const snapshot = await userReviews(uid).orderBy('createdAt', 'desc').limit(100).get();
-    return snapshot.docs.map(serialize);
+    if (!snapshot.docs.length) return [];
+    const refs = snapshot.docs.map((doc) => db.collection('places').doc(doc.id).collection('reviews').doc(uid));
+    const records = await db.getAll(...refs, ...refs.map((ref) => ref.collection('likes').doc(uid)));
+    return snapshot.docs.map((doc, index) => ({ ...serialize(doc), social: {
+      likeCount: records[index].data()?.likeCount ?? 0,
+      commentCount: records[index].data()?.commentCount ?? 0,
+      likedByMe: records[refs.length + index].exists,
+    } }));
   }
 
   async function getUserReview(uid, placeId) {
@@ -37,7 +44,7 @@ export function createReviewsService(db, users) {
     const place = db.collection('places').doc(placeId);
     const placeReviewRef = place.collection('reviews').doc(user.uid);
     await db.runTransaction(async (transaction) => {
-      const [existing, author] = await Promise.all([transaction.get(ownRef), transaction.get(profile)]);
+      const [existing, author, placeReview] = await Promise.all([transaction.get(ownRef), transaction.get(profile), transaction.get(placeReviewRef)]);
       const review = {
         userId: user.uid, placeId, placeName, ratings, notes, visibility: body.visibility,
         authorName: author.data().displayName,
@@ -46,7 +53,7 @@ export function createReviewsService(db, users) {
       };
       transaction.set(place, { placeId, placeName }, { merge: true });
       transaction.set(ownRef, review);
-      transaction.set(placeReviewRef, review);
+      transaction.set(placeReviewRef, { ...review, likeCount: placeReview.data()?.likeCount ?? 0, commentCount: placeReview.data()?.commentCount ?? 0 });
     });
     return serialize(await ownRef.get());
   }
