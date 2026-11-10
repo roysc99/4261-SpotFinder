@@ -11,6 +11,7 @@ import { submitBusynessReport } from "@/lib/busynessApi";
 import { nearestWithin } from "@/lib/geo";
 
 const AT_PLACE_RADIUS_METERS = 100;
+const PROMPT_DELAY_MS = 2 * 60_000;
 
 export default function BusynessPromptOverlay() {
   const insets = useSafeAreaInsets();
@@ -18,6 +19,7 @@ export default function BusynessPromptOverlay() {
   const { nearby } = useBackendPlaces(position, "");
   const { places } = usePlaceLocations(nearby);
   const [handledIds, setHandledIds] = useState<string[]>([]);
+  const [readyPlaceId, setReadyPlaceId] = useState<string | null>(null);
   const [appActive, setAppActive] = useState(
     () => AppState.currentState !== "background",
   );
@@ -25,6 +27,20 @@ export default function BusynessPromptOverlay() {
     () => nearestWithin(position, places, AT_PLACE_RADIUS_METERS),
     [position, places],
   );
+  const eligiblePlaceId =
+    appActive && atPlace && !handledIds.includes(atPlace.id)
+      ? atPlace.id
+      : null;
+
+  useEffect(() => {
+    setReadyPlaceId(null);
+    if (!eligiblePlaceId) return;
+    const timer = setTimeout(
+      () => setReadyPlaceId(eligiblePlaceId),
+      PROMPT_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [eligiblePlaceId]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
@@ -34,7 +50,8 @@ export default function BusynessPromptOverlay() {
     return () => subscription.remove();
   }, []);
 
-  if (!appActive || !atPlace || handledIds.includes(atPlace.id)) return null;
+  if (!atPlace || !eligiblePlaceId || readyPlaceId !== eligiblePlaceId)
+    return null;
 
   const prompt = (
     <View
