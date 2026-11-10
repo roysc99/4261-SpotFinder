@@ -3,6 +3,7 @@ import { FlatList, StyleSheet } from 'react-native';
 
 import SearchField from '@/components/SearchField';
 import Segmented from '@/components/Segmented';
+import TopRatedCafes from '@/components/TopRatedCafes';
 import { Text, View } from '@/components/Themed';
 import { cardShadow, fonts, radius, useTheme, type Palette } from '@/constants/theme';
 
@@ -48,7 +49,8 @@ export default function HomeScreen() {
 
   return (
     <View style={s.container}>
-      <Segmented options={TABS} value={tab} onChange={setTab} />
+      <Segmented options={TABS} value={tab} onChange={setTab} fullWidth />
+      {tab === 'public' ? <TopRatedCafes /> : <>
       <SearchField placeholder={`Search ${tab}...`} value={query} onChangeText={setQuery} />
 
       <FlatList
@@ -70,6 +72,7 @@ export default function HomeScreen() {
         )}
         ListEmptyComponent={<Text style={s.empty}>No {tab} results found.</Text>}
       />
+      </>}
     </View>
   );
 }

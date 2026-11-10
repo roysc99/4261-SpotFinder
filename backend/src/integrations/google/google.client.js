@@ -18,9 +18,9 @@ export async function queryPlacesByName({ name }) {
   });
 }
 
-export async function queryNearbyPlaces({ latitude, longitude }) {
+export async function queryNearbyPlaces({ latitude, longitude, primaryTypes = ["cafe", "coffee_shop", "library"] }) {
   return requestPlaces(config.googlePlaces.nearbyUrl, {
-    includedPrimaryTypes: ["cafe", "coffee_shop", "library"],
+    includedPrimaryTypes: primaryTypes,
     maxResultCount: 20,
     rankPreference: "DISTANCE",
     locationRestriction: {

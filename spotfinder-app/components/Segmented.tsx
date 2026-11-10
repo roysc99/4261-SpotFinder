@@ -10,10 +10,12 @@ export default function Segmented<T extends string>({
   options,
   value,
   onChange,
+  fullWidth = false,
 }: {
   options: Option<T>[];
   value: T;
   onChange: (key: T) => void;
+  fullWidth?: boolean;
 }) {
   const c = useTheme();
   return (
@@ -26,7 +28,7 @@ export default function Segmented<T extends string>({
             onPress={() => onChange(o.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.tab, { borderBottomColor: active ? c.tint : 'transparent' }]}
+            style={[styles.tab, fullWidth && styles.fullWidthTab, { borderBottomColor: active ? c.tint : 'transparent' }]}
           >
             <Text style={[styles.text, { color: active ? c.tint : c.muted }]}>{o.label}</Text>
           </Pressable>
@@ -53,4 +55,5 @@ const styles = StyleSheet.create({
     fontFamily: fonts.hand,
     fontSize: 24,
   },
+  fullWidthTab: { flex: 1, marginRight: 0, alignItems: 'center', justifyContent: 'center' },
 });
