@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
-import BusynessPrompt from "@/components/BusynessPrompt";
 import { AccountButton } from "@/components/AccountControls";
 import Avatar from "@/components/Avatar";
 import SearchField from "@/components/SearchField";
@@ -23,8 +22,6 @@ import { useFriendRatedPlaces } from "@/hooks/useFriendRatedPlaces";
 import { usePlaceBusyness, type BusynessState } from "@/hooks/usePlaceBusyness";
 import { usePlaceLocations } from "@/hooks/usePlaceLocations";
 import { useUserLocation } from "@/hooks/useUserLocation";
-import { submitBusynessReport } from "@/lib/busynessApi";
-import { nearestWithin } from "@/lib/geo";
 
 const TABS: { key: Visibility; label: string }[] = [
   { key: "public", label: "Public" },
@@ -37,8 +34,6 @@ const INITIAL_REGION = {
   latitudeDelta: 0.25,
   longitudeDelta: 0.25,
 };
-
-const AT_PLACE_RADIUS_METERS = 100;
 
 function formatCategory(category: string) {
   const text = category.replace(/_/g, " ");
@@ -120,7 +115,6 @@ function busynessColor(
 export default function MapScreen() {
   const [tab, setTab] = useState<Visibility>("public");
   const [query, setQuery] = useState("");
-  const [handledIds, setHandledIds] = useState<string[]>([]);
   const [selectedFriendsPlaceId, setSelectedFriendsPlaceId] = useState<
     string | null
   >(null);
@@ -172,15 +166,6 @@ export default function MapScreen() {
     refresh: refreshBusyness,
   } = usePlaceBusyness(listedPlaces);
 
-  const atPlace = useMemo(() => {
-    const nearbyIds = new Set(nearby.map((p) => p.id));
-    return nearestWithin(
-      position,
-      located.filter((p) => nearbyIds.has(p.id)),
-      AT_PLACE_RADIUS_METERS,
-    );
-  }, [position, located, nearby]);
-
   useEffect(() => {
     if (filtered.length === 0) return;
     mapRef.current?.fitToCoordinates(
@@ -204,8 +189,6 @@ export default function MapScreen() {
       },
     });
   };
-
-  const showPrompt = atPlace !== null && !handledIds.includes(atPlace.id);
 
   const emptyMessage =
     tab === "friends"
@@ -251,19 +234,6 @@ export default function MapScreen() {
           ))}
         </MapView>
 
-        {showPrompt && atPlace && (
-          <View style={s.promptWrap} pointerEvents="box-none">
-            <BusynessPrompt
-              key={atPlace.id}
-              placeName={atPlace.name}
-              onAnswer={async (level) => {
-                await submitBusynessReport(atPlace.id, level, atPlace.name);
-                refreshBusyness();
-              }}
-              onDismiss={() => setHandledIds((ids) => [...ids, atPlace.id])}
-            />
-          </View>
-        )}
       </View>
 
       {/* Controls + list (bottom sheet look) */}
@@ -483,13 +453,6 @@ const makeStyles = (c: Palette) =>
     },
     map: {
       flex: 1,
-    },
-    promptWrap: {
-      position: "absolute",
-      left: 12,
-      right: 12,
-      bottom: 32,
-      backgroundColor: "transparent",
     },
     bottom: {
       flex: 1,

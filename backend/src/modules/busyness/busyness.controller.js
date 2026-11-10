@@ -1,7 +1,12 @@
 import { createBusynessService } from "./busyness.service.js";
 import { db } from "../../config/firebase.js";
 
-const { saveBusynessReport, findBusyness } = createBusynessService(db);
+const { saveBusynessReport, findBusyness, savePromptLog } = createBusynessService(db);
+
+export async function logBusynessPrompt(req, res) {
+  const result = await savePromptLog(req.user.uid, req.params.placeId, req.body ?? {});
+  res.status(201).json({ data: result });
+}
 
 export async function submitBusynessReport(req, res) {
   const { placeId } = req.params;

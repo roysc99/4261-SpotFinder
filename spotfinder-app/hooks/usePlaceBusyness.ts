@@ -1,8 +1,8 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { Place } from '@/data/places';
-import { fetchBusyness, type BusynessSummary } from '@/lib/busynessApi';
+import { fetchBusyness, onBusynessReportSubmitted, type BusynessSummary } from '@/lib/busynessApi';
 
 export type BusynessState =
   | { status: 'ready'; data: BusynessSummary }
@@ -13,6 +13,7 @@ export function usePlaceBusyness(places: Pick<Place, 'id'>[]) {
   const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  useEffect(() => onBusynessReportSubmitted(refresh), [refresh]);
   // Coordinate updates or new array references should not restart requests.
   const idsKey = JSON.stringify([...new Set(places.map((place) => place.id))].sort());
 

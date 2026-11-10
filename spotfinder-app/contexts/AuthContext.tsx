@@ -4,8 +4,10 @@ import {
   type User,
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 import { fetchProfile, saveProfile, type Profile } from '@/lib/accountApi';
 import { getFirebaseAuth } from '@/lib/firebaseAuth';
+import { flushPromptLogs } from '@/lib/promptLogging';
 
 export function accountError(error: unknown) {
   const code = (error as { code?: string })?.code;
@@ -49,6 +51,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [usernameSetup, setUsernameSetup] = useState<AuthContextValue['usernameSetup']>(null);
   const authenticating = useRef(false);
   const sessionVersion = useRef(0);
+  useEffect(() => {
+    if (!user) return;
+    void flushPromptLogs();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void flushPromptLogs();
+    });
+    return () => subscription.remove();
+  }, [user?.uid]);
 
   const refreshProfile = useCallback(async () => {
     const currentUser = getFirebaseAuth().currentUser;

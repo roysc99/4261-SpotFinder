@@ -12,6 +12,22 @@ export type BusynessSummary = {
   live: BusynessStatus;
   historical: BusynessStatus;
 };
+export type PromptOutcome = 'plenty' | 'few' | 'full' | 'not_now' | 'ignored' | 'timed_out';
+export type PromptLog = {
+  promptId: string;
+  outcome: PromptOutcome;
+  shownAt: string;
+  endedAt: string;
+  elapsedMs: number;
+  timeoutMs: number;
+  timeZone: string;
+};
+
+export function submitPromptLog(placeId: string, log: PromptLog, signal?: AbortSignal) {
+  return apiRequest<{ id: string }>(`/places/${encodeURIComponent(placeId)}/promptLogs`, {
+    method: 'POST', body: JSON.stringify(log), signal,
+  });
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -42,8 +58,17 @@ export async function fetchBusyness(placeId: string, signal?: AbortSignal): Prom
   };
 }
 
-export function submitBusynessReport(placeId: string, level: Busyness, placeName: string) {
-  return apiRequest(`/places/${encodeURIComponent(placeId)}/submitBusynessReport`, {
+const reportListeners = new Set<() => void>();
+
+export function onBusynessReportSubmitted(listener: () => void) {
+  reportListeners.add(listener);
+  return () => { reportListeners.delete(listener); };
+}
+
+export async function submitBusynessReport(placeId: string, level: Busyness, placeName: string) {
+  const result = await apiRequest(`/places/${encodeURIComponent(placeId)}/submitBusynessReport`, {
     method: 'POST', body: JSON.stringify({ level: level.toLowerCase(), placeName }),
   });
+  reportListeners.forEach((listener) => listener());
+  return result;
 }

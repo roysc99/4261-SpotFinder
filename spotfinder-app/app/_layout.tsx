@@ -14,6 +14,7 @@ import { ActivityIndicator, View } from "react-native";
 import "react-native-reanimated";
 
 import { useColorScheme } from "@/components/useColorScheme";
+import BusynessPromptOverlay from "@/components/BusynessPromptOverlay";
 import Colors from "@/constants/Colors";
 import { fonts } from "@/constants/theme";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
@@ -91,37 +92,40 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={theme}>
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: c.background },
-          headerTintColor: c.tint,
-          headerTitleStyle: { fontFamily: fonts.serif, color: c.text },
-          headerShadowVisible: false,
-          contentStyle: { backgroundColor: c.background },
-        }}
-      >
-        <Stack.Protected guard={!user}>
-          <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!!user}>
-          <Stack.Screen name="account" options={{ title: profile?.username ? 'Edit profile' : 'Choose a username', headerBackTitle: 'Profile' }} />
-          <Stack.Protected guard={!!profile?.username}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="place/[id]"
-            options={{
-              title: "Place details",
-              headerBackTitle: "Return",
-              headerBackButtonMenuEnabled: false,
-            }}
-          />
-          <Stack.Screen name="review/[id]" options={{ title: "Leave a review", headerBackTitle: "Place" }} />
-          <Stack.Screen name="modal" options={{ presentation: "modal" }} />
-          <Stack.Screen name="friends" options={{ title: "Friends" }} />
-          <Stack.Screen name="manage-friends" options={{ title: "Friends", headerBackTitle: "Profile" }} />
+      <View style={{ flex: 1 }}>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: c.background },
+            headerTintColor: c.tint,
+            headerTitleStyle: { fontFamily: fonts.serif, color: c.text },
+            headerShadowVisible: false,
+            contentStyle: { backgroundColor: c.background },
+          }}
+        >
+          <Stack.Protected guard={!user}>
+            <Stack.Screen name="sign-in" options={{ headerShown: false }} />
           </Stack.Protected>
-        </Stack.Protected>
-      </Stack>
+          <Stack.Protected guard={!!user}>
+            <Stack.Screen name="account" options={{ title: profile?.username ? 'Edit profile' : 'Choose a username', headerBackTitle: 'Profile' }} />
+            <Stack.Protected guard={!!profile?.username}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="place/[id]"
+              options={{
+                title: "Place details",
+                headerBackTitle: "Return",
+                headerBackButtonMenuEnabled: false,
+              }}
+            />
+            <Stack.Screen name="review/[id]" options={{ title: "Leave a review", headerBackTitle: "Place" }} />
+            <Stack.Screen name="modal" options={{ presentation: "modal" }} />
+            <Stack.Screen name="friends" options={{ title: "Friends" }} />
+            <Stack.Screen name="manage-friends" options={{ title: "Friends", headerBackTitle: "Profile" }} />
+            </Stack.Protected>
+          </Stack.Protected>
+        </Stack>
+        {user && profile?.username && <BusynessPromptOverlay key={user.uid} />}
+      </View>
     </ThemeProvider>
   );
 }
