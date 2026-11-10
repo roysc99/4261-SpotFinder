@@ -32,16 +32,20 @@ export async function queryNearbyPlaces({ latitude, longitude, primaryTypes = ["
   });
 }
 
-async function requestPlaces(url, body) {
+export async function queryPlaceDetails(placeId) {
+  return requestPlaces(`${config.googlePlaces.detailsUrl}/${encodeURIComponent(placeId)}`, undefined, true);
+}
+
+async function requestPlaces(url, body, singlePlace = false) {
   try {
     const response = await fetch(url, {
-      method: "POST",
+      method: singlePlace ? "GET" : "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": config.googlePlaces.apiKey,
-        "X-Goog-FieldMask": fields,
+        "X-Goog-FieldMask": singlePlace ? fields.replaceAll('places.', '') : fields,
       },
-      body: JSON.stringify(body),
+      body: singlePlace ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     });
 
@@ -78,14 +82,14 @@ async function requestPlaces(url, body) {
       typeof data !== "object" ||
       Array.isArray(data) ||
       data.error ||
-      (data.places !== undefined && !Array.isArray(data.places))
+      (singlePlace ? typeof data.id !== 'string' : data.places !== undefined && !Array.isArray(data.places))
     ) {
       throw Object.assign(
         new Error("Google Places returned an invalid response."),
         { status: 502 },
       );
     }
-    return data.places || [];
+    return singlePlace ? data : data.places || [];
   } catch (error) {
     if ([502, 503, 504].includes(error.status)) throw error;
     throw Object.assign(

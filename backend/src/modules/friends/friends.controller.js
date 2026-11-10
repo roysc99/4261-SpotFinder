@@ -2,9 +2,15 @@ import { db } from '../../config/firebase.js';
 import { createUsersService } from '../users/users.service.js';
 import { createFriendsService } from './friends.service.js';
 import { createFriendsFeedService } from './friends.feed.service.js';
+import { createFriendsMapService } from './friends.map.service.js';
 
 const friends = createFriendsService(db, createUsersService(db));
 const feed = createFriendsFeedService(db);
+const map = createFriendsMapService(db);
+
+export async function getFriendRatedPlaces(req, res) {
+  res.json({ data: await map.listRatedPlaces(req.user.uid) });
+}
 
 export async function getFriendsFeed(req, res) {
   res.json({ data: await feed.getFeed(req.user.uid) });

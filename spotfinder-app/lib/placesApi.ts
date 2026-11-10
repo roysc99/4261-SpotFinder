@@ -1,11 +1,12 @@
 import type { Place } from '@/data/places';
 import { apiRequest } from './api';
-import type { ReviewRatings } from './accountApi';
+import type { Friend, ReviewRatings } from './accountApi';
 
 export type CafeRatingCategory = 'overall' | keyof ReviewRatings;
 export type RatedCafe = Place & {
   ratingSummary: Record<CafeRatingCategory, number | null> & { reviewCount: number };
 };
+export type FriendRatedPlace = Place & { friends: Friend[]; locationUnavailable: boolean };
 
 function normalizePlace(raw: any): Place {
   const lat = raw.latitude ?? raw.location?.latitude;
@@ -41,6 +42,11 @@ export async function fetchNearbyPlaces(latitude: number, longitude: number) {
 export async function fetchTopRatedCafes(latitude: number, longitude: number): Promise<RatedCafe[]> {
   const rows = await get('top-rated-nearby', { latitude: String(latitude), longitude: String(longitude) });
   return rows.map((row) => ({ ...normalizePlace(row), ratingSummary: row.ratingSummary }));
+}
+
+export async function fetchFriendRatedPlaces(): Promise<FriendRatedPlace[]> {
+  const rows = await apiRequest<any[]>('/users/me/friends/places');
+  return rows.map((row) => ({ ...normalizePlace(row), friends: row.friends, locationUnavailable: row.locationUnavailable }));
 }
 
 export async function searchPlacesByName(name: string) {

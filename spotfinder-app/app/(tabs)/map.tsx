@@ -1,15 +1,25 @@
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Platform, Pressable, StyleSheet } from "react-native";
+import {
+  FlatList,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 
 import BusynessPrompt from "@/components/BusynessPrompt";
+import { AccountButton } from "@/components/AccountControls";
+import Avatar from "@/components/Avatar";
 import SearchField from "@/components/SearchField";
 import Segmented from "@/components/Segmented";
 import { Text, View } from "@/components/Themed";
 import { fonts, radius, useTheme, type Palette } from "@/constants/theme";
 import type { Place, Visibility } from "@/data/places";
 import { useBackendPlaces } from "@/hooks/useBackendPlaces";
+import { useFriendRatedPlaces } from "@/hooks/useFriendRatedPlaces";
 import { usePlaceBusyness, type BusynessState } from "@/hooks/usePlaceBusyness";
 import { usePlaceLocations } from "@/hooks/usePlaceLocations";
 import { useUserLocation } from "@/hooks/useUserLocation";
@@ -28,7 +38,7 @@ const INITIAL_REGION = {
   longitudeDelta: 0.25,
 };
 
-const AT_PLACE_RADIUS_METERS = 200;
+const AT_PLACE_RADIUS_METERS = 100;
 
 function formatCategory(category: string) {
   const text = category.replace(/_/g, " ");
@@ -111,6 +121,9 @@ export default function MapScreen() {
   const [tab, setTab] = useState<Visibility>("public");
   const [query, setQuery] = useState("");
   const [handledIds, setHandledIds] = useState<string[]>([]);
+  const [selectedFriendsPlaceId, setSelectedFriendsPlaceId] = useState<
+    string | null
+  >(null);
 
   const mapRef = useRef<MapView>(null);
   const c = useTheme();
@@ -119,6 +132,20 @@ export default function MapScreen() {
   const { position, permission } = useUserLocation();
 
   const { nearby, results, loading, error } = useBackendPlaces(position, query);
+  const friends = useFriendRatedPlaces(tab === "friends");
+  const friendLocations = usePlaceLocations(friends.places);
+  const friendsByPlace = useMemo(
+    () => new Map(friends.places.map((place) => [place.id, place])),
+    [friends.places],
+  );
+  const selectedFriendsPlace = selectedFriendsPlaceId
+    ? friendsByPlace.get(selectedFriendsPlaceId)
+    : undefined;
+
+  useEffect(() => {
+    if (selectedFriendsPlaceId && !selectedFriendsPlace)
+      setSelectedFriendsPlaceId(null);
+  }, [selectedFriendsPlaceId, selectedFriendsPlace]);
 
   const allPlaces = useMemo(
     () => dedupe([...nearby, ...(results ?? [])]),
@@ -132,14 +159,18 @@ export default function MapScreen() {
   }, [located, results, nearby]);
 
   const filtered = useMemo(
-    () => visible.filter((p) => (p.visibility ?? "public") === tab),
-    [visible, tab],
+    () =>
+      tab === "friends"
+        ? friendLocations.places
+        : visible.filter((p) => (p.visibility ?? "public") === "public"),
+    [visible, tab, friendLocations.places],
   );
+  const listedPlaces: Place[] = tab === "friends" ? friends.places : filtered;
   const {
     states: busyness,
     loading: loadingBusyness,
     refresh: refreshBusyness,
-  } = usePlaceBusyness(filtered);
+  } = usePlaceBusyness(listedPlaces);
 
   const atPlace = useMemo(() => {
     const nearbyIds = new Set(nearby.map((p) => p.id));
@@ -169,21 +200,29 @@ export default function MapScreen() {
         name: place.name,
         category: place.category,
         address: place.formattedAddress,
+        reviewAudience: tab === "friends" ? "friends" : "public",
       },
     });
   };
 
   const showPrompt = atPlace !== null && !handledIds.includes(atPlace.id);
 
-  const emptyMessage = loading
-    ? "Loading places..."
-    : (error ?? coordsError)
-      ? (error ?? coordsError)
-      : permission === "denied" && query.trim() === ""
-        ? "Allow location access to see places near you, or search by name."
-        : query.trim() !== ""
-          ? `No ${tab} results for "${query.trim()}".`
-          : `No ${tab} places nearby.`;
+  const emptyMessage =
+    tab === "friends"
+      ? friends.loading
+        ? "Loading spots rated by your friends..."
+        : friends.error
+          ? "Pull down to try again."
+          : "No spots rated by your friends yet."
+      : loading
+        ? "Loading places..."
+        : (error ?? coordsError)
+          ? (error ?? coordsError)
+          : permission === "denied" && query.trim() === ""
+            ? "Allow location access to see places near you, or search by name."
+            : query.trim() !== ""
+              ? `No ${tab} results for "${query.trim()}".`
+              : `No ${tab} places nearby.`;
 
   return (
     <View style={s.container}>
@@ -206,12 +245,7 @@ export default function MapScreen() {
               }}
               title={place.name}
               description={`${shortAddress(place.formattedAddress)} · ${busynessLabel(busyness[place.id], "live")} · ${busynessLabel(busyness[place.id], "historical")}`}
-              pinColor={busynessColor(
-                busyness[place.id],
-                c,
-                "live",
-                (place.visibility ?? "public") === "public" ? c.tint : c.forest,
-              )}
+              pinColor={busynessColor(busyness[place.id], c, "live", c.tint)}
               onPress={() => openPlace(place)}
             />
           ))}
@@ -234,37 +268,56 @@ export default function MapScreen() {
 
       {/* Controls + list (bottom sheet look) */}
       <View style={s.bottom}>
-        <Segmented options={TABS} value={tab} onChange={setTab} />
-
-        <SearchField
-          placeholder="Search places by name..."
-          value={query}
-          onChangeText={setQuery}
-          maxLength={100}
+        <Segmented
+          options={TABS}
+          value={tab}
+          onChange={(next) => {
+            setTab(next);
+            setSelectedFriendsPlaceId(null);
+          }}
+          fullWidth
         />
 
+        {tab === "public" && (
+          <SearchField
+            placeholder="Search places by name..."
+            value={query}
+            onChangeText={setQuery}
+            maxLength={100}
+          />
+        )}
+
         <FlatList
-          data={filtered}
+          data={listedPlaces}
           keyExtractor={(item) => item.id}
           keyboardShouldPersistTaps="handled"
           extraData={busyness}
-          refreshing={loadingBusyness}
-          onRefresh={refreshBusyness}
+          refreshing={loadingBusyness || (tab === "friends" && friends.loading)}
+          onRefresh={() => {
+            refreshBusyness();
+            if (tab === "friends") void friends.refresh();
+          }}
           contentContainerStyle={s.list}
           showsVerticalScrollIndicator={false}
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => openPlace(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`View details for ${item.name}`}
-              style={({ pressed }) => [s.card, pressed && s.cardPressed]}
-            >
-              <View style={s.cardMain}>
-                <Text style={s.placeName}>{item.name}</Text>
-                <Text style={s.category}>{formatCategory(item.category)}</Text>
-                {(["live", "historical"] as const).map((source) => (
-                  <View key={source} style={s.reportGroup}>
-                    <View style={s.busyRow}>
+          renderItem={({ item }) =>
+            tab === "friends" ? (
+              <View style={s.card}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`View friends’ ratings for ${item.name}`}
+                  onPress={() => openPlace(item)}
+                  style={({ pressed }) => [
+                    s.friendPlaceBody,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={s.placeName}>{item.name}</Text>
+                  <Text style={s.category}>
+                    {shortAddress(item.formattedAddress) ||
+                      "Location unavailable"}
+                  </Text>
+                  {(["live", "historical"] as const).map((source) => (
+                    <View key={source} style={s.busyRow}>
                       <View
                         style={[
                           s.dot,
@@ -281,20 +334,141 @@ export default function MapScreen() {
                         {busynessLabel(busyness[item.id], source)}
                       </Text>
                     </View>
-                    <Text style={s.detail}>
-                      {busynessDetail(busyness[item.id], source)}
-                    </Text>
+                  ))}
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`See which friends rated ${item.name}`}
+                  onPress={() => setSelectedFriendsPlaceId(item.id)}
+                  style={({ pressed }) => [
+                    s.friendsButton,
+                    pressed && { opacity: 0.6 },
+                  ]}
+                >
+                  <View style={s.friendAvatars}>
+                    {(friendsByPlace.get(item.id)?.friends ?? [])
+                      .slice(0, 2)
+                      .map((friend, index) => (
+                        <View
+                          key={friend.userId}
+                          style={[
+                            s.friendAvatar,
+                            index > 0 && { marginLeft: -10 },
+                          ]}
+                        >
+                          <Avatar name={friend.displayName} size={30} />
+                        </View>
+                      ))}
                   </View>
-                ))}
+                  <Text style={s.friendCount}>
+                    {friendsByPlace.get(item.id)?.friends.length ?? 0}{" "}
+                    {(friendsByPlace.get(item.id)?.friends.length ?? 0) === 1
+                      ? "friend"
+                      : "friends"}
+                  </Text>
+                </Pressable>
               </View>
-              <Text style={s.address}>
-                {shortAddress(item.formattedAddress)}
-              </Text>
-            </Pressable>
-          )}
+            ) : (
+              <Pressable
+                onPress={() => openPlace(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`View details for ${item.name}`}
+                style={({ pressed }) => [s.card, pressed && s.cardPressed]}
+              >
+                <View style={s.cardMain}>
+                  <Text style={s.placeName}>{item.name}</Text>
+                  <Text style={s.category}>
+                    {formatCategory(item.category)}
+                  </Text>
+                  {(["live", "historical"] as const).map((source) => (
+                    <View key={source} style={s.reportGroup}>
+                      <View style={s.busyRow}>
+                        <View
+                          style={[
+                            s.dot,
+                            {
+                              backgroundColor: busynessColor(
+                                busyness[item.id],
+                                c,
+                                source,
+                              ),
+                            },
+                          ]}
+                        />
+                        <Text style={s.busyness}>
+                          {busynessLabel(busyness[item.id], source)}
+                        </Text>
+                      </View>
+                      <Text style={s.detail}>
+                        {busynessDetail(busyness[item.id], source)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={s.address}>
+                  {shortAddress(item.formattedAddress)}
+                </Text>
+              </Pressable>
+            )
+          }
+          ListHeaderComponent={
+            tab === "friends" && (friends.error || friendLocations.error) ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void friends.refresh()}
+                style={s.friendNotice}
+              >
+                <Text style={s.detail}>
+                  {friends.error || "Some spots couldn’t be placed on the map."}{" "}
+                  Tap to retry.
+                </Text>
+              </Pressable>
+            ) : undefined
+          }
           ListEmptyComponent={<Text style={s.empty}>{emptyMessage}</Text>}
         />
       </View>
+      <Modal
+        visible={tab === "friends" && !!selectedFriendsPlace}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedFriendsPlaceId(null)}
+      >
+        <View style={s.modalOverlay}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close friends list"
+            onPress={() => setSelectedFriendsPlaceId(null)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={s.modalCard} accessibilityViewIsModal>
+            <Text style={s.modalTitle}>{selectedFriendsPlace?.name}</Text>
+            <Text style={s.detail}>Rated by</Text>
+            <ScrollView
+              style={s.ratersScroll}
+              contentContainerStyle={s.raters}
+              showsVerticalScrollIndicator={false}
+            >
+              {(selectedFriendsPlace?.friends ?? []).map((friend) => (
+                <View key={friend.userId} style={s.rater}>
+                  <Avatar name={friend.displayName} size={38} />
+                  <View style={s.raterIdentity}>
+                    <Text style={s.placeName}>{friend.displayName}</Text>
+                    {!!friend.username && (
+                      <Text style={s.detail}>@{friend.username}</Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+            </ScrollView>
+            <AccountButton
+              title="Close"
+              outline
+              onPress={() => setSelectedFriendsPlaceId(null)}
+            />
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -348,6 +522,51 @@ const makeStyles = (c: Palette) =>
       flex: 1.5,
       backgroundColor: "transparent",
     },
+    friendPlaceBody: { flex: 1, minHeight: 44 },
+    friendsButton: {
+      minHeight: 44,
+      minWidth: 58,
+      paddingHorizontal: 3,
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 4,
+    },
+    friendAvatars: { flexDirection: "row", backgroundColor: "transparent" },
+    friendAvatar: { backgroundColor: "transparent" },
+    friendCount: { fontSize: 11, color: c.muted },
+    friendNotice: {
+      minHeight: 44,
+      justifyContent: "center",
+      paddingVertical: 8,
+    },
+    modalOverlay: {
+      flex: 1,
+      justifyContent: "center",
+      alignItems: "center",
+      padding: 24,
+      backgroundColor: "rgba(0,0,0,0.4)",
+    },
+    modalCard: {
+      width: "100%",
+      maxWidth: 380,
+      maxHeight: "75%",
+      padding: 16,
+      gap: 12,
+      backgroundColor: c.surface,
+      borderRadius: radius.lg,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    modalTitle: { fontFamily: fonts.serif, fontSize: 21 },
+    ratersScroll: { maxHeight: 300, flexGrow: 0, flexShrink: 1 },
+    raters: { gap: 12, paddingVertical: 4 },
+    rater: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      backgroundColor: "transparent",
+    },
+    raterIdentity: { flex: 1, gap: 3, backgroundColor: "transparent" },
     placeName: {
       fontFamily: fonts.serif,
       fontSize: 17,
