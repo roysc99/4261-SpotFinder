@@ -11,6 +11,7 @@ export function useBackendPlaces(position: Coords | null, query: string) {
   const [nearby, setNearby] = useState<Place[]>([]);
   const [results, setResults] = useState<Place[] | null>(null);
   const [loadingNearby, setLoadingNearby] = useState(false);
+  const [nearbyLoaded, setNearbyLoaded] = useState(false);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,6 +33,7 @@ export function useBackendPlaces(position: Coords | null, query: string) {
       .then((places) => {
         if (id !== nearbyRequest.current) return;
         setNearby(places);
+        setNearbyLoaded(true);
         setError(null);
       })
       .catch((e: Error) => {
@@ -71,5 +73,5 @@ export function useBackendPlaces(position: Coords | null, query: string) {
     return () => clearTimeout(timer);
   }, [trimmed]);
 
-  return { nearby, results, loading: loadingNearby || searching, error };
+  return { nearby, nearbyLoaded, results, loading: loadingNearby || searching, error };
 }

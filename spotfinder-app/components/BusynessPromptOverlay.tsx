@@ -1,57 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
-import { AppState, Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
 import BusynessPrompt from "@/components/BusynessPrompt";
 import { useBackendPlaces } from "@/hooks/useBackendPlaces";
+import { useBusynessPromptSchedule } from "@/hooks/useBusynessPromptSchedule";
 import { usePlaceLocations } from "@/hooks/usePlaceLocations";
 import { useUserLocation } from "@/hooks/useUserLocation";
 import { submitBusynessReport } from "@/lib/busynessApi";
-import { nearestWithin } from "@/lib/geo";
-
-const AT_PLACE_RADIUS_METERS = 100;
-const PROMPT_DELAY_MS = 2 * 60_000;
 
 export default function BusynessPromptOverlay() {
   const insets = useSafeAreaInsets();
-  const { position } = useUserLocation();
-  const { nearby } = useBackendPlaces(position, "");
+  const { position, permission, refreshPosition } = useUserLocation();
+  const { nearby, nearbyLoaded, loading } = useBackendPlaces(position, "");
   const { places } = usePlaceLocations(nearby);
-  const [handledIds, setHandledIds] = useState<string[]>([]);
-  const [readyPlaceId, setReadyPlaceId] = useState<string | null>(null);
-  const [appActive, setAppActive] = useState(
-    () => AppState.currentState !== "background",
-  );
-  const atPlace = useMemo(
-    () => nearestWithin(position, places, AT_PLACE_RADIUS_METERS),
-    [position, places],
-  );
-  const eligiblePlaceId =
-    appActive && atPlace && !handledIds.includes(atPlace.id)
-      ? atPlace.id
-      : null;
+  const { prompt: scheduledPrompt, atPlace, dismissPrompt } = useBusynessPromptSchedule({
+    position,
+    permission,
+    refreshPosition,
+    places,
+    placesReady: nearbyLoaded && !loading,
+  });
 
-  useEffect(() => {
-    setReadyPlaceId(null);
-    if (!eligiblePlaceId) return;
-    const timer = setTimeout(
-      () => setReadyPlaceId(eligiblePlaceId),
-      PROMPT_DELAY_MS,
-    );
-    return () => clearTimeout(timer);
-  }, [eligiblePlaceId]);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active" || state === "background")
-        setAppActive(state === "active");
-    });
-    return () => subscription.remove();
-  }, []);
-
-  if (!atPlace || !eligiblePlaceId || readyPlaceId !== eligiblePlaceId)
-    return null;
+  if (!atPlace || !scheduledPrompt) return null;
 
   const prompt = (
     <View
@@ -67,17 +38,13 @@ export default function BusynessPromptOverlay() {
     >
       <View style={styles.prompt}>
         <BusynessPrompt
-          key={atPlace.id}
+          key={`${scheduledPrompt.placeId}:${scheduledPrompt.shownAt}`}
           placeId={atPlace.id}
           placeName={atPlace.name}
           onAnswer={async (level) => {
             await submitBusynessReport(atPlace.id, level, atPlace.name);
           }}
-          onDismiss={() =>
-            setHandledIds((ids) =>
-              ids.includes(atPlace.id) ? ids : [...ids, atPlace.id],
-            )
-          }
+          onDismiss={dismissPrompt}
         />
       </View>
     </View>
