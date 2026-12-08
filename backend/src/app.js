@@ -12,7 +12,6 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
-app.use(express.json());
 app.use('/api', apiRouter);
 app.use((req, res) => {
   res.status(404).json({ error: { message: 'Route not found.' } });

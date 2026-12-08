@@ -13,6 +13,7 @@ export function createUsersService(db) {
         transaction.create(ref, {
           displayName: user.name?.trim().slice(0, 60) || 'SpotFinder member',
           username: null,
+          photoIndexVersion: 1,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });

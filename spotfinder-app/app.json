@@ -42,7 +42,15 @@
           "iosGoogleMapsApiKey": "AIzaSyBv3AkSAcea"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SpotFinder to select photos to share on place pages.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

@@ -6,6 +6,7 @@ import { Text, View } from "@/components/Themed";
 import { cardShadow, fonts, radius, useTheme, type Palette } from "@/constants/theme";
 import { usePlaceBusyness } from "@/hooks/usePlaceBusyness";
 import PlaceAccountActions from "@/components/PlaceAccountActions";
+import PlacePhotos from "@/components/PlacePhotos";
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -134,6 +135,8 @@ export default function PlaceDetailsScreen() {
               );
             })}
           </View>
+
+          <PlacePhotos key={id} placeId={id} placeName={name} />
 
           <PlaceAccountActions key={`${id}:${reviewAudience}`} placeId={id} placeName={name} category={category} address={address || ''} initialReviewVisibility={reviewAudience}>
             <Pressable
