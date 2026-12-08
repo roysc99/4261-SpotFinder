@@ -2,39 +2,44 @@ import { ActivityIndicator, Pressable, StyleSheet, TextInput, type TextInputProp
 import { Text, View } from './Themed';
 import { fonts, radius, useTheme } from '@/constants/theme';
 
-export function AccountField({ label, ...props }: TextInputProps & { label: string }) {
-  const c = useTheme();
+export function AccountField({ label, style, ...props }: TextInputProps & { label: string }) {
+  const colors = useTheme();
   return (
     <View style={styles.field}>
-      <Text style={{ color: c.muted, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '600' }}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={c.muted}
-        selectionColor={c.tint}
+        placeholderTextColor={colors.muted}
+        selectionColor={colors.tint}
         {...props}
-        style={[styles.input, { backgroundColor: c.surface, borderColor: c.border, color: c.text }, props.style]}
+        style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }, style]}
       />
     </View>
   );
 }
 
 export function AccountButton({ title, onPress, busy = false, disabled = false, outline = false }: {
-  title: string; onPress: () => void; busy?: boolean; disabled?: boolean; outline?: boolean;
+  title: string;
+  onPress: () => void;
+  busy?: boolean;
+  disabled?: boolean;
+  outline?: boolean;
 }) {
-  const c = useTheme();
+  const colors = useTheme();
+  const isDisabled = busy || disabled;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: busy || disabled, busy }}
+      accessibilityState={{ disabled: isDisabled, busy }}
       onPress={onPress}
-      disabled={busy || disabled}
+      disabled={isDisabled}
       style={({ pressed }) => [styles.button, {
-        backgroundColor: outline ? 'transparent' : c.tint, borderColor: c.tint,
-        opacity: pressed || busy || disabled ? 0.6 : 1,
+        backgroundColor: outline ? 'transparent' : colors.tint, borderColor: colors.tint,
+        opacity: pressed || isDisabled ? 0.6 : 1,
       }]}
     >
-      {busy && <ActivityIndicator color={outline ? c.tint : c.onTint} />}
-      <Text style={{ color: outline ? c.tint : c.onTint, fontFamily: fonts.serif, fontSize: 16 }}>{title}</Text>
+      {busy && <ActivityIndicator color={outline ? colors.tint : colors.onTint} />}
+      <Text style={{ color: outline ? colors.tint : colors.onTint, fontFamily: fonts.serif, fontSize: 16 }}>{title}</Text>
     </Pressable>
   );
 }

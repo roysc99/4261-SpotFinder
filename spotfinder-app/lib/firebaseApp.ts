@@ -8,7 +8,7 @@ export function getFirebaseApp() {
     appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
   };
   if (!config.apiKey || !config.projectId || !config.appId) {
-    throw new Error('Add your Firebase web app configuration to spotfinder-app/.env to enable accounts. See README.md.');
+    throw new Error('Add your Firebase configuration to spotfinder-app/.env to enable accounts. See README.md.');
   }
   return getApps().length ? getApp() : initializeApp(config);
 }

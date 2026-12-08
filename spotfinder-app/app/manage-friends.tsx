@@ -1,1 +1,1 @@
-export { default } from '@/components/FriendsScreen';
+export { default } from '@/features/friends/ManageFriendsScreen';

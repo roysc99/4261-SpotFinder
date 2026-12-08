@@ -2,16 +2,16 @@ export type Coords = { latitude: number; longitude: number };
 
 // Haversine distance in meters
 export function distanceMeters(a: Coords, b: Coords) {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.latitude - a.latitude);
-  const dLng = toRad(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.latitude)) *
-      Math.cos(toRad(b.latitude)) *
-      Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
+  const earthRadiusMeters = 6_371_000;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+  const latitudeDifference = toRadians(b.latitude - a.latitude);
+  const longitudeDifference = toRadians(b.longitude - a.longitude);
+  const haversine =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(toRadians(a.latitude)) *
+      Math.cos(toRadians(b.latitude)) *
+      Math.sin(longitudeDifference / 2) ** 2;
+  return 2 * earthRadiusMeters * Math.asin(Math.sqrt(haversine));
 }
 
 /** The closest item within `radiusMeters` of `position`, or null. */
@@ -21,14 +21,14 @@ export function nearestWithin<T extends Coords>(
   radiusMeters: number
 ): T | null {
   if (!position) return null;
-  let best: T | null = null;
-  let bestDistance = Infinity;
+  let closest: T | null = null;
+  let closestDistance = Infinity;
   for (const item of items) {
-    const d = distanceMeters(position, item);
-    if (d <= radiusMeters && d < bestDistance) {
-      best = item;
-      bestDistance = d;
+    const distance = distanceMeters(position, item);
+    if (distance <= radiusMeters && distance < closestDistance) {
+      closest = item;
+      closestDistance = distance;
     }
   }
-  return best;
+  return closest;
 }

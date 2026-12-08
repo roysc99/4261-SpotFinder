@@ -3,34 +3,31 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Text, View } from '@/components/Themed';
 import { fonts, useTheme } from '@/constants/theme';
 
-type Option<T extends string> = { key: T; label: string };
-
-// Journal-style underlined tabs (replaces the boxed segmented control).
 export default function Segmented<T extends string>({
   options,
   value,
   onChange,
   fullWidth = false,
 }: {
-  options: Option<T>[];
+  options: { key: T; label: string }[];
   value: T;
   onChange: (key: T) => void;
   fullWidth?: boolean;
 }) {
-  const c = useTheme();
+  const colors = useTheme();
   return (
-    <View style={[styles.row, { borderBottomColor: c.border }]}>
-      {options.map((o) => {
-        const active = o.key === value;
+    <View style={[styles.row, { borderBottomColor: colors.border }]}>
+      {options.map((option) => {
+        const selected = option.key === value;
         return (
           <Pressable
-            key={o.key}
-            onPress={() => onChange(o.key)}
+            key={option.key}
+            onPress={() => onChange(option.key)}
             accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            style={[styles.tab, fullWidth && styles.fullWidthTab, { borderBottomColor: active ? c.tint : 'transparent' }]}
+            accessibilityState={{ selected }}
+            style={[styles.tab, fullWidth && styles.fullWidthTab, { borderBottomColor: selected ? colors.tint : 'transparent' }]}
           >
-            <Text style={[styles.text, { color: active ? c.tint : c.muted }]}>{o.label}</Text>
+            <Text style={[styles.text, { color: selected ? colors.tint : colors.muted }]}>{option.label}</Text>
           </Pressable>
         );
       })}

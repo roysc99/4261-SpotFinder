@@ -1,23 +1,19 @@
-import {
-  Caveat_700Bold,
-} from "@expo-google-fonts/caveat";
+import { Caveat_700Bold } from '@expo-google-fonts/caveat';
 import {
   Fraunces_400Regular,
   Fraunces_400Regular_Italic,
   Fraunces_700Bold,
-} from "@expo-google-fonts/fraunces";
-import { useFonts } from "expo-font";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
-import * as SplashScreen from "expo-splash-screen";
-import { useEffect } from "react";
-import { ActivityIndicator, View } from "react-native";
-import "react-native-reanimated";
-
-import { useColorScheme } from "@/components/useColorScheme";
-import BusynessPromptOverlay from "@/components/BusynessPromptOverlay";
-import Colors from "@/constants/Colors";
-import { fonts } from "@/constants/theme";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+} from '@expo-google-fonts/fraunces';
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import 'react-native-reanimated';
+import { useColorScheme } from '@/hooks/useColorScheme';
+import BusynessPromptOverlay from '@/features/busyness/components/BusynessPromptOverlay';
+import { Colors, fonts } from '@/constants/theme';
+import { AuthProvider, useAuth } from '@/features/auth/AuthContext';
 
 export {
   // Catch any errors thrown by the Layout component.
