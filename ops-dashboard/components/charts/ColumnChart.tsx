@@ -16,12 +16,14 @@ export function ColumnChart({
   height = 200,
   format = (v: number) => compact(v),
   ariaLabel,
+  loading = false,
 }: {
   data: Column[];
   series: Series[];
   height?: number;
   format?: (value: number) => string;
   ariaLabel: string;
+  loading?: boolean;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -37,8 +39,9 @@ export function ColumnChart({
   const labelEvery = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(plotW / 56))));
 
   return (
-    <div ref={ref} className="chart" style={{ height }}>
-      {width > 0 && (
+    <div ref={ref} className="chart" style={{ height }} aria-busy={loading || undefined}>
+      {loading && <div className="skeleton skeleton-chart" />}
+      {!loading && width > 0 && (
         <svg width={width} height={height} role="img" aria-label={ariaLabel} onMouseLeave={() => setHover(null)}>
           {ticks.map((tick) => (
             <g key={tick}>

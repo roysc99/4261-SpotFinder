@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { opsFetch } from "@/lib/api";
 import type { Experiment, ExperimentKey, Flags, FlagsMeta } from "@/lib/types";
+import { SkeletonRows } from "./Skeleton";
 
 const NUMBER_FIELDS: { key: "promptTimeoutSeconds" | "repromptMinutes" | "atPlaceRadiusMeters"; label: string; hint: string; min: number; max: number }[] = [
   { key: "promptTimeoutSeconds", label: "Prompt timeout (s)", hint: "How long the card stays up before it counts as timed out", min: 3, max: 120 },
-  { key: "repromptMinutes", label: "Re-prompt interval (min)", hint: "Wait before asking again at the same cafe", min: 5, max: 1440 },
-  { key: "atPlaceRadiusMeters", label: "At-cafe radius (m)", hint: "How close counts as being at a cafe", min: 25, max: 500 },
+  { key: "repromptMinutes", label: "Re-prompt interval (min)", hint: "Wait before asking again at the same place", min: 5, max: 1440 },
+  { key: "atPlaceRadiusMeters", label: "At-place radius (m)", hint: "How close counts as being at a place", min: 25, max: 500 },
 ];
 
 const EXPERIMENTS: { key: ExperimentKey; title: string; unit: string; min: number; max: number; description: string }[] = [
@@ -17,7 +18,7 @@ const EXPERIMENTS: { key: ExperimentKey; title: string; unit: string; min: numbe
     unit: "min",
     min: 5,
     max: 240,
-    description: "How long a seat report counts toward a cafe's live level (e.g. 60 vs 45 min).",
+    description: "How long a seat report counts toward a place's live level (e.g. 60 vs 45 min).",
   },
   {
     key: "dwellThreshold",
@@ -25,7 +26,7 @@ const EXPERIMENTS: { key: ExperimentKey; title: string; unit: string; min: numbe
     unit: "min",
     min: 0,
     max: 60,
-    description: "How long someone must be at a cafe before the seating prompt appears.",
+    description: "How long someone must be at a place before the seating prompt appears.",
   },
 ];
 
@@ -64,7 +65,7 @@ export function FlagsPanel({
     return (
       <section className="card">
         <h2>Feature flags</h2>
-        {error ? <div className="error">{error}</div> : <div className="empty">Loading…</div>}
+        {error ? <div className="error">{error}</div> : <SkeletonRows rows={5} />}
       </section>
     );
   }

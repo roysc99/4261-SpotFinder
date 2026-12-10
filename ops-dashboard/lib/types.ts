@@ -37,7 +37,8 @@ export type PromptRow = {
   promptDelayMs: number | null;
 };
 
-export type Prompts = { days: number; truncated: boolean; rows: PromptRow[] };
+export type Prompts = { days: number; truncated: boolean; /** Missing from backends deployed before this field existed. */
+  lastPromptAt?: string | null; rows: PromptRow[] };
 
 export type MetricStats = {
   count: number;

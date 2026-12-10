@@ -2,6 +2,7 @@
 
 import { ColumnChart } from "./charts/ColumnChart";
 import { LineChart } from "./charts/LineChart";
+import { SkeletonRows } from "./Skeleton";
 import { millis, pct } from "@/lib/format";
 import type { Metrics } from "@/lib/types";
 
@@ -49,6 +50,7 @@ export function Performance({
           </div>
           <ColumnChart
             ariaLabel="Requests over time by result"
+            loading={!metrics && !error}
             data={series.map((b) => ({
               label: time(b.t),
               values: { ok: b.count - b.clientErrors - b.serverErrors, client: b.clientErrors, server: b.serverErrors },
@@ -68,6 +70,7 @@ export function Performance({
           </div>
           <LineChart
             ariaLabel="95th percentile latency over time"
+            loading={!metrics && !error}
             points={series.map((b) => ({ x: time(b.t), tooltipTitle: time(b.t), value: b.p95 }))}
             color="var(--series-1)"
             label="p95"
@@ -76,10 +79,12 @@ export function Performance({
         </div>
       </div>
       <h3 style={{ marginTop: 14 }}>Slowest and busiest routes</h3>
-      {metrics && metrics.routes.length === 0 ? (
+      {!metrics ? (
+        error ? null : <SkeletonRows />
+      ) : metrics.routes.length === 0 ? (
         <div className="empty">No API traffic in this window.</div>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap scroll-box">
           <table>
             <thead>
               <tr>

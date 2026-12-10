@@ -7,7 +7,7 @@ import type { ExperimentKey, Flags, Prompts } from "@/lib/types";
 const META: Record<ExperimentKey, { title: string; unit: string; question: string }> = {
   dwellThreshold: {
     title: "Dwell threshold",
-    unit: "min at cafe before prompt",
+    unit: "min at a place before prompt",
     question: "Does waiting longer before asking get more answers?",
   },
   expirationWindow: {
@@ -47,7 +47,7 @@ export function Experiments({ prompts, flags }: { prompts: Prompts | null; flags
               <div className="card-sub" style={{ margin: "2px 0 8px" }}>
                 {META[key].question}
               </div>
-              <table>
+              <table className="ab-table">
                 <thead>
                   <tr>
                     <th>Arm</th>
@@ -66,9 +66,15 @@ export function Experiments({ prompts, flags }: { prompts: Prompts | null; flags
                   ).map(([label, s, value, color]) => (
                     <tr key={label}>
                       <td>
-                        <span className="swatch" style={{ background: color, marginRight: 6 }} />
-                        {label}
-                        {value != null && <span className="muted"> · {value} {META[key].unit}</span>}
+                        <span className="arm-label">
+                          <span className="swatch" style={{ background: color }} />
+                          {label}
+                        </span>
+                        {value != null && (
+                          <span className="arm-value">
+                            {value} {META[key].unit}
+                          </span>
+                        )}
                       </td>
                       <td className="num">{s.users}</td>
                       <td className="num">{s.shown}</td>
@@ -83,8 +89,8 @@ export function Experiments({ prompts, flags }: { prompts: Prompts | null; flags
                   <>
                     Treatment vs control:{" "}
                     <strong className={test.diff >= 0 ? "up" : "down"}>
-                      {test.diff >= 0 ? "▲ +" : "▼ "}
-                      {(test.diff * 100).toFixed(1)} pts
+                      {test.diff >= 0 ? "+" : "−"}
+                      {Math.abs(test.diff * 100).toFixed(1)} pts
                     </strong>{" "}
                     answer rate · p = {test.p < 0.001 ? "<0.001" : test.p.toFixed(3)}
                     {test.p < 0.05 ? " (significant at 95%)" : " (not significant yet)"}
