@@ -1,5 +1,6 @@
 import express from 'express';
 import apiRouter from './routes/index.js';
+import { requestMetrics } from './modules/ops/metrics.js';
 
 const app = express();
 
@@ -12,6 +13,7 @@ app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return res.status(204).end();
   next();
 });
+app.use(requestMetrics.middleware);
 app.use('/api', apiRouter);
 app.use((req, res) => {
   res.status(404).json({ error: { message: 'Route not found.' } });

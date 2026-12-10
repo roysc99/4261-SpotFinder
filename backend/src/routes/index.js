@@ -10,14 +10,20 @@ import friendsRouter from '../modules/friends/friends.routes.js';
 import { createPhotosRouter } from '../modules/photos/photos.routes.js';
 import { createPhotosService } from '../modules/photos/photos.service.js';
 import { createUsersService } from '../modules/users/users.service.js';
+import opsRouter from '../modules/ops/ops.routes.js';
+import configRouter from '../modules/config/config.routes.js';
 
 const router = Router();
+
+// The ops dashboard does not use a Firebase session, so its routes mount before auth.
+router.use('/ops', opsRouter);
 
 // All app requests use the same Firebase session; there are no per-feature logins.
 router.use(createRequireAuth((token) => auth.verifyIdToken(token, true)));
 
 router.use(createPhotosRouter(createPhotosService(db, createUsersService(db), getPhotoBucket)));
 router.use(json());
+router.use('/config', configRouter);
 router.use('/places', placesRouter);
 router.use('/places', busynessRouter);
 router.use(reviewsRouter);
