@@ -13,10 +13,8 @@ export type PlacePhoto = {
   canDelete: boolean;
 };
 
-export type PhotoInput = { imageBase64: string; width: number; height: number; placeName?: string };
-export type PhotoPage = { photos: PlacePhoto[]; nextCursor: string | null };
+export type PhotoInput = { imageBase64: string; width: number; height: number; placeName: string };
 export type UploadedPhoto = PlacePhoto & { placeName: string };
-export type UploadedPhotoPage = { photos: UploadedPhoto[]; nextCursor: string | null };
 
 const path = (placeId: string) => `/places/${encodeURIComponent(placeId)}/photos`;
 
@@ -35,11 +33,11 @@ async function photoRequest<T>(url: string, options: RequestInit = {}): Promise<
   }
 }
 
-export const fetchPlacePhotos = (placeId: string, after?: string) =>
-  photoRequest<PhotoPage>(`${path(placeId)}${after ? `?after=${encodeURIComponent(after)}` : ''}`);
+export const fetchPlacePhotos = (placeId: string) =>
+  photoRequest<PlacePhoto[]>(path(placeId));
 
-export const fetchUploadedPhotos = (after?: string) =>
-  photoRequest<UploadedPhotoPage>(`/users/me/photos${after ? `?after=${encodeURIComponent(after)}` : ''}`);
+export const fetchUploadedPhotos = () =>
+  photoRequest<UploadedPhoto[]>('/users/me/photos');
 
 export const uploadPlacePhoto = (placeId: string, photo: PhotoInput) =>
   photoRequest<PlacePhoto>(path(placeId), { method: 'POST', body: JSON.stringify(photo) });

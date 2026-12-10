@@ -4,7 +4,8 @@ import { flagsService } from "../config/config.routes.js";
 import { resolveClientConfig } from "../config/flags.service.js";
 import { anonymize, emitOpsEvent } from "../ops/events.js";
 
-const { saveBusynessReport, findBusyness, savePromptLog } = createBusynessService(db);
+const { saveBusynessReport, findBusyness, savePromptLog } =
+  createBusynessService(db);
 
 async function clientConfig(uid) {
   return resolveClientConfig(uid, await flagsService.getFlags());

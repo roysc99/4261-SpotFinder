@@ -49,49 +49,13 @@ async function requestPlaces(url, body, singlePlace = false) {
       signal: AbortSignal.timeout(15000),
     });
 
-    if (response.status === 401 || response.status === 403) {
-      throw Object.assign(new Error("Google Places access was denied."), {
-        status: 502,
-      });
-    }
-    if (response.status === 429 || response.status === 503) {
-      throw Object.assign(
-        new Error(
-          "Google Places is unavailable or its quota has been exceeded",
-        ),
-        {
-          status: 503,
-        },
-      );
-    }
-    if (response.status === 504) {
-      throw Object.assign(new Error("Google Places timed out."), {
-        status: 504,
-      });
-    }
     if (!response.ok) {
-      throw Object.assign(
-        new Error(`Google Places returned HTTP ${response.status}.`),
-        { status: 502 },
-      );
+      throw new Error("Google Places request failed.");
     }
 
     const data = await response.json();
-    if (
-      !data ||
-      typeof data !== "object" ||
-      Array.isArray(data) ||
-      data.error ||
-      (singlePlace ? typeof data.id !== 'string' : data.places !== undefined && !Array.isArray(data.places))
-    ) {
-      throw Object.assign(
-        new Error("Google Places returned an invalid response."),
-        { status: 502 },
-      );
-    }
-    return singlePlace ? data : data.places || [];
-  } catch (error) {
-    if ([502, 503, 504].includes(error.status)) throw error;
+    return singlePlace ? data : data.places ?? [];
+  } catch {
     throw Object.assign(
       new Error("Unable to retrieve places from Google Places."),
       { status: 502 },

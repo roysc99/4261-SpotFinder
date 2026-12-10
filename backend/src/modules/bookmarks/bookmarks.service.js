@@ -24,8 +24,14 @@ export function createBookmarksService(db) {
     const ref = userBookmarks(user.uid).doc(placeId);
     await db.runTransaction(async (transaction) => {
       const existing = await transaction.get(ref);
-      transaction.set(ref, { userId: user.uid, placeId, placeName, category, address,
-        createdAt: existing.exists ? existing.data().createdAt : FieldValue.serverTimestamp() });
+      transaction.set(ref, {
+        userId: user.uid,
+        placeId,
+        placeName,
+        category,
+        address,
+        createdAt: existing.exists ? existing.data().createdAt : FieldValue.serverTimestamp(),
+      });
     });
     return serialize(await ref.get());
   }

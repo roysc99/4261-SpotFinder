@@ -8,15 +8,15 @@ export type FriendPick = {
   placeId: string;
   placeName: string;
   friends: Friend[];
-  ratingSummary: Record<'overall' | keyof ReviewRatings, number | null> & { reviewCount: number };
+  ratingSummary: Record<'overall' | keyof ReviewRatings, number> & { reviewCount: number };
 };
 export type FriendActivity = {
   id: string;
   placeId: string;
   placeName: string;
   author: Friend;
-  ratings: Record<keyof ReviewRatings, number | null>;
-  overall: number | null;
+  ratings: ReviewRatings;
+  overall: number;
   visibility: ReviewVisibility;
   createdAt: string | null;
   updatedAt: string | null;
