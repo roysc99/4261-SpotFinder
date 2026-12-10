@@ -54,7 +54,13 @@ router.get("/prompts", async (req, res) => {
       promptDelayMs: data.promptDelayMs ?? null,
     };
   });
-  res.json({ data: { days, truncated: rows.length === MAX_PROMPT_ROWS, rows } });
+
+  let lastPromptAt = rows[0]?.shownAt ?? null;
+  if (!lastPromptAt) {
+    const latest = await db.collection("promptLogs").orderBy("createdAt", "desc").limit(1).get();
+    lastPromptAt = latest.docs[0]?.data().shownAt?.toDate?.().toISOString() ?? null;
+  }
+  res.json({ data: { days, truncated: rows.length === MAX_PROMPT_ROWS, lastPromptAt, rows } });
 });
 
 router.get("/metrics", (req, res) => {
