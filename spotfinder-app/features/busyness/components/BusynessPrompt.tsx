@@ -10,16 +10,16 @@ import {
   type Busyness,
 } from '@/features/busyness/api';
 
-const PROMPT_TIMEOUT_MS=10_000;
-
 export default function BusynessPrompt({
   placeId,
   placeName,
+  timeoutMs,
   onAnswer,
   onDismiss,
 }: {
   placeId: string;
   placeName: string;
+  timeoutMs: number;
   onAnswer: (level: Busyness) => Promise<void>;
   onDismiss: () => void;
 }) {
@@ -34,6 +34,7 @@ export default function BusynessPrompt({
     shownAt: Date.now(),
     startedAt: performance.now(),
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",
+    timeoutMs,
   }));
   const responded=useRef(false);
   const closed=useRef(false);
@@ -61,7 +62,7 @@ export default function BusynessPrompt({
         shownAt: new Date(session.shownAt).toISOString(),
         endedAt: new Date().toISOString(),
         elapsedMs: Math.round(performance.now()-session.startedAt),
-        timeoutMs: PROMPT_TIMEOUT_MS,
+        timeoutMs: session.timeoutMs,
         timeZone: session.timeZone,
       };
       if(ownerId)
@@ -93,7 +94,7 @@ export default function BusynessPrompt({
         },
         Math.max(
           0,
-          Math.ceil(PROMPT_TIMEOUT_MS-(performance.now()-session.startedAt)),
+          Math.ceil(session.timeoutMs-(performance.now()-session.startedAt)),
         ),
       );
     }
