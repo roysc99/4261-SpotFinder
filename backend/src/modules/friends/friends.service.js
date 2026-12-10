@@ -6,9 +6,7 @@ const connections = (db, uid) => db.collection('users').doc(uid).collection('fri
 export async function acceptedFriendIds(db, uid) {
   if (!uid) return new Set();
   const snapshot = await connections(db, uid).where('status', '==', 'accepted').get();
-  if (!snapshot.docs.length) return new Set();
-  const reciprocal = await db.getAll(...snapshot.docs.map((doc) => connections(db, doc.id).doc(uid)));
-  return new Set(snapshot.docs.filter((doc, index) => reciprocal[index].data()?.status === 'accepted').map((doc) => doc.id));
+  return new Set(snapshot.docs.map((doc) => doc.id));
 }
 
 export function createFriendsService(db, users) {
@@ -36,17 +34,18 @@ export function createFriendsService(db, users) {
     const snapshot = await connections(db, uid).get();
     const result = { friends: [], incoming: [], outgoing: [] };
     if (!snapshot.docs.length) return result;
-    const [profiles, reciprocal] = await Promise.all([
-      db.getAll(...snapshot.docs.map((doc) => db.collection('users').doc(doc.id))),
-      db.getAll(...snapshot.docs.map((doc) => connections(db, doc.id).doc(uid))),
-    ]);
+    const profiles = await db.getAll(...snapshot.docs.map((doc) => db.collection('users').doc(doc.id)));
     snapshot.docs.forEach((doc, index) => {
       if (!profiles[index].exists) return;
       const data = doc.data();
-      const reverse = reciprocal[index].data();
-      const friend = { userId: doc.id, displayName: profiles[index].data().displayName || 'SpotFinder member', username: profiles[index].data().username ?? null };
-      if (data.status === 'accepted' && reverse?.status === 'accepted') result.friends.push(friend);
-      else if (data.status === 'pending' && reverse?.status === 'pending' && data.requestedBy === reverse.requestedBy) {
+      const profile = profiles[index].data();
+      const friend = {
+        userId: doc.id,
+        displayName: profile.displayName || 'SpotFinder member',
+        username: profile.username ?? null,
+      };
+      if (data.status === 'accepted') result.friends.push(friend);
+      else if (data.status === 'pending') {
         if (data.requestedBy === uid) result.outgoing.push(friend);
         else if (data.requestedBy === doc.id) result.incoming.push(friend);
       }
@@ -59,20 +58,15 @@ export function createFriendsService(db, users) {
     const username = normalizeUsername(body.username);
     const matches = await db.collection('users').where('username', '==', username).limit(1).get();
     const recipientId = matches.docs[0]?.id;
-    const notFound = () => Object.assign(new Error('No SpotFinder account found with that username.'), { status: 404 });
-    if (!recipientId) throw notFound();
+    if (!recipientId) {
+      throw Object.assign(new Error('No SpotFinder account found with that username.'), { status: 404 });
+    }
     const [own, other] = refs(user.uid, recipientId);
     await users.ensureProfile(user);
     await db.runTransaction(async (transaction) => {
-      const [ownDoc, otherDoc, profile] = await Promise.all([
-        transaction.get(own), transaction.get(other), transaction.get(db.collection('users').doc(recipientId)),
-      ]);
-      if (!profile.exists || profile.data().username !== username) throw notFound();
-      if (ownDoc.exists || otherDoc.exists) {
-        const existing = ownDoc.data() ?? otherDoc.data();
-        const message = existing.status === 'accepted' ? 'You are already friends.'
-          : existing.requestedBy === user.uid ? 'You already sent a request to this person.' : 'This person has already sent you a request. Accept it below.';
-        throw Object.assign(new Error(message), { status: 409 });
+      const existing = await transaction.get(own);
+      if (existing.exists) {
+        throw Object.assign(new Error('A connection with this person already exists.'), { status: 409 });
       }
       const data = { status: 'pending', requestedBy: user.uid, createdAt: FieldValue.serverTimestamp() };
       transaction.set(own, data);
@@ -83,8 +77,9 @@ export function createFriendsService(db, users) {
   async function acceptRequest(uid, otherId) {
     const [own, other] = refs(uid, otherId);
     await db.runTransaction(async (transaction) => {
-      const [ownDoc, otherDoc] = await Promise.all([transaction.get(own), transaction.get(other)]);
-      if (![ownDoc, otherDoc].every((doc) => doc.data()?.status === 'pending' && doc.data()?.requestedBy === otherId)) {
+      const snapshot = await transaction.get(own);
+      const request = snapshot.data();
+      if (request?.status !== 'pending' || request.requestedBy !== otherId) {
         throw badRequest('There is no incoming request from this person.');
       }
       const data = { status: 'accepted', acceptedAt: FieldValue.serverTimestamp() };

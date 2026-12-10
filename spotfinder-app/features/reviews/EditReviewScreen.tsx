@@ -50,9 +50,9 @@ export default function EditReviewScreen() {
       const { review }=await fetchPlaceActivity(id);
       if(version!==request.current) return;
       setHasReview(!!review);
-      setRatings({ ...EMPTY_RATINGS,...review?.ratings });
-      setNotes(review?.notes??review?.text??'');
-      setVisibility(review?.visibility??'public');
+      setRatings(review? review.ratings:EMPTY_RATINGS);
+      setNotes(review? review.notes:'');
+      setVisibility(review? review.visibility:'public');
     } catch(err) {
       if(version===request.current) setLoadError(accountError(err));
     } finally {

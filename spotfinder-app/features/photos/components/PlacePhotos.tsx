@@ -34,7 +34,7 @@ export default function PlacePhotos({ placeId, placeName }: {
   placeId: string; placeName: string;
 }) {
   type PreparedPhoto = PhotoInput & { uri: string };
-  const { photos, loading, loadingMore, error, hasMore, refresh, loadMore, upload, remove } = usePlacePhotos(placeId);
+  const { photos, loading, error, refresh, upload, remove } = usePlacePhotos(placeId);
   const [pendingPhoto, setPendingPhoto] = useState<PreparedPhoto | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [operation, setOperation] = useState<'preparing' | 'uploading' | 'deleting' | null>(null);
@@ -96,7 +96,7 @@ export default function PlacePhotos({ placeId, placeName }: {
         if (imageResult.base64.length > Math.ceil(maxBytes / 3) * 4) {
           throw new Error('This photo is too large. Please choose a smaller photo.');
         }
-        photo = { uri: imageResult.uri, imageBase64: imageResult.base64, width: imageResult.width, height: imageResult.height };
+        photo = { uri: imageResult.uri, imageBase64: imageResult.base64, width: imageResult.width, height: imageResult.height, placeName };
       } finally {
         image?.release();
         context.release();
@@ -188,13 +188,6 @@ export default function PlacePhotos({ placeId, placeName }: {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={s.photoList}
         renderItem={({ item }) => <PhotoThumbnail photo={item} placeName={placeName} styles={s} onPress={() => openPhoto(item.id)} />}
-        ListFooterComponent={hasMore ? <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: loading || loadingMore, busy: loadingMore }}
-          disabled={loading || loadingMore}
-          onPress={() => void loadMore()}
-          style={s.more}
-        >{loadingMore ? <ActivityIndicator color={c.tint} /> : <Text style={s.link}>More photos →</Text>}</Pressable> : undefined}
       />}
       {!modalVisible && actionError && <Text accessibilityRole="alert" style={s.error}>{actionError}</Text>}
       {notice && <Text accessibilityLiveRegion="polite" style={s.caption}>{notice}</Text>}
@@ -290,7 +283,6 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   photoList: { gap: 10, paddingBottom: 4 },
   thumbnailButton: { width: 160, gap: 5 },
   thumbnail: { height: 120, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: c.chip },
-  more: { width: 140, height: 120, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: c.border, borderRadius: radius.sm },
   modal: { flex: 1, gap: 12, backgroundColor: c.background },
   modalTitle: { flex: 1 },
   imageContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'transparent' },

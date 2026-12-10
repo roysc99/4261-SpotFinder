@@ -63,8 +63,7 @@ export default function FriendsFeed() {
   const picks=[...(data?.picks??[])]
     .sort(
       (a,b) =>
-        (b.ratingSummary[category]??-1)-
-        (a.ratingSummary[category]??-1)||
+        b.ratingSummary[category]-a.ratingSummary[category]||
         b.friends.length-a.friends.length,
     )
     .slice(0,10);
@@ -165,15 +164,7 @@ export default function FriendsFeed() {
                     </Text>
                     <View style={s.rating}>
                       <Text style={s.caption}>{label}</Text>
-                      {item.ratingSummary[category]!==null? (
-                        <Stars
-                          rating={item.ratingSummary[category]!}
-                          size={14}
-                          showNumber
-                        />
-                      ):(
-                        <Text style={s.caption}>Not rated yet</Text>
-                      )}
+                      <Stars rating={item.ratingSummary[category]} size={14} showNumber />
                     </View>
                     <View style={s.people}>
                       <View
@@ -243,11 +234,7 @@ export default function FriendsFeed() {
               </Pressable>
               <View style={s.rating}>
                 <Text style={s.caption}>{label}</Text>
-                {score!==null? (
-                  <Stars rating={score} size={15} showNumber />
-                ):(
-                  <Text style={s.caption}>Not rated yet</Text>
-                )}
+                <Stars rating={score} size={15} showNumber />
               </View>
               <ReviewInteractions
                 placeId={item.placeId}

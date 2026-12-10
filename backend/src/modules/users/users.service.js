@@ -13,7 +13,6 @@ export function createUsersService(db) {
         transaction.create(ref, {
           displayName: user.name?.trim().slice(0, 60) || 'SpotFinder member',
           username: null,
-          photoIndexVersion: 1,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
         });
@@ -32,9 +31,18 @@ export function createUsersService(db) {
     ]);
     const profile = serialize(snapshot);
     return {
-      id: profile.id, uid: user.uid, displayName: profile.displayName, username: profile.username ?? null, email: user.email || '',
-      createdAt: profile.createdAt, updatedAt: profile.updatedAt,
-      stats: { reviews: reviews.data().count, bookmarks: bookmarks.data().count, reports: reports.data().count },
+      id: profile.id,
+      uid: user.uid,
+      displayName: profile.displayName,
+      username: profile.username,
+      email: user.email || '',
+      createdAt: profile.createdAt,
+      updatedAt: profile.updatedAt,
+      stats: {
+        reviews: reviews.data().count,
+        bookmarks: bookmarks.data().count,
+        reports: reports.data().count,
+      },
     };
   }
 
@@ -44,11 +52,11 @@ export function createUsersService(db) {
     const ref = await ensureProfile(user);
     const matchingUsers = db.collection('users').where('username', '==', username).limit(2);
     await db.runTransaction(async (transaction) => {
-      const [, matches] = await Promise.all([transaction.get(ref), transaction.get(matchingUsers)]);
+      const matches = await transaction.get(matchingUsers);
       if (matches.docs.some((doc) => doc.id !== user.uid)) {
         throw Object.assign(new Error('That username is already taken. Choose another one.'), { status: 409 });
       }
-      transaction.update(ref, { displayName, username, bio: FieldValue.delete(), updatedAt: FieldValue.serverTimestamp() });
+      transaction.update(ref, { displayName, username, updatedAt: FieldValue.serverTimestamp() });
     });
     return getProfile(user);
   }

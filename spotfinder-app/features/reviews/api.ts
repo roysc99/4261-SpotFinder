@@ -20,14 +20,11 @@ export type Review = {
   placeId: string;
   placeName: string;
   authorName: string;
-  ratings?: ReviewRatings;
-  notes?: string;
-  visibility?: ReviewVisibility;
+  ratings: ReviewRatings;
+  notes: string;
+  visibility: ReviewVisibility;
   isFriend?: boolean;
   social?: ReviewSocial;
-  // Older saved reviews used a single overall rating and required text.
-  rating?: number;
-  text?: string;
   createdAt: string | null;
 };
 export type ReviewSocial = { likeCount: number; commentCount: number; likedByMe: boolean };

@@ -4,7 +4,6 @@ import { FlatList,KeyboardAvoidingView,Platform,Pressable,StyleSheet } from 'rea
 import ReviewInteractions from '@/features/reviews/components/ReviewInteractions';
 import DeleteReviewButton from '@/features/reviews/components/DeleteReviewButton';
 import UploadedPhotoCard from '@/features/photos/components/UploadedPhotoCard';
-import { AccountButton } from '@/components/AccountControls';
 import { Text,View } from '@/components/Themed';
 import { cardShadow,fonts,radius,useTheme,type Palette } from '@/constants/theme';
 import { useAccountList } from '@/hooks/useAccountList';
@@ -16,7 +15,7 @@ export default function ReviewsScreen() {
   const c=useTheme();
   const s=useMemo(() => makeStyles(c),[c]);
   const { items: reviews,setItems: setReviews,loading: loadingReviews,error: reviewError,refresh: refreshReviews }=useAccountList(fetchMyReviews);
-  const { photos,loading: loadingPhotos,loadingMore,error: photoError,hasMore,refresh: refreshPhotos,loadMore,remove }=useUploadedPhotos();
+  const { photos,loading: loadingPhotos,error: photoError,refresh: refreshPhotos,remove }=useUploadedPhotos();
   const loading=loadingReviews||loadingPhotos;
   const error=[...new Set([reviewError,photoError].filter(Boolean))].join(' ');
   const refresh=() => Promise.all([refreshReviews(),refreshPhotos()]);
@@ -34,8 +33,6 @@ export default function ReviewsScreen() {
       renderItem={({ item }) => {
         if(item.kind==='photo') return <UploadedPhotoCard photo={item.photo} disabled={loadingPhotos} onDelete={remove} />;
         const review=item.review;
-        const ratings=review.ratings;
-        const notes=review.notes??review.text;
         return <View style={s.card}>
           <Link href={{ pathname: '/place/[id]',params: { id: review.placeId,name: review.placeName } }} asChild>
             <Pressable accessibilityRole="button" style={s.reviewLink}>
@@ -47,17 +44,15 @@ export default function ReviewsScreen() {
                 <Text style={{ color: c.muted,fontSize: 12 }}>
                   {review.visibility==='friends'? 'Friends only':'Public'}
                 </Text>
-                {ratings? (
-                  <View style={reviewDetailsStyles.ratings}>
-                    {REVIEW_CATEGORIES.map(({ key,label }) => (
-                      <View key={key} style={reviewDetailsStyles.category}>
-                        <Text style={{ fontSize: 13,color: c.muted }}>{label}</Text>
-                        <Stars rating={ratings[key]} size={14} showNumber />
-                      </View>
-                    ))}
-                  </View>
-                ):review.rating!==undefined? <Stars rating={review.rating} showNumber />:null}
-                {!!notes&&<Text style={reviewDetailsStyles.notes}>{notes}</Text>}
+                <View style={reviewDetailsStyles.ratings}>
+                  {REVIEW_CATEGORIES.map(({ key,label }) => (
+                    <View key={key} style={reviewDetailsStyles.category}>
+                      <Text style={{ fontSize: 13,color: c.muted }}>{label}</Text>
+                      <Stars rating={review.ratings[key]} size={14} showNumber />
+                    </View>
+                  ))}
+                </View>
+                {!!review.notes&&<Text style={reviewDetailsStyles.notes}>{review.notes}</Text>}
               </View>
             </Pressable>
           </Link>
@@ -65,7 +60,6 @@ export default function ReviewsScreen() {
           <DeleteReviewButton placeId={review.placeId} disabled={loadingReviews} onDeleted={() => setReviews((current) => current.filter((value) => value.id!==review.id))} />
         </View>;
       }}
-      ListFooterComponent={hasMore? <AccountButton title="Load more" outline busy={loadingMore} disabled={loading} onPress={() => void loadMore()} />:undefined}
       ListEmptyComponent={!loading&&!error? <View style={s.empty}>
         <Text style={s.emptyTitle}>Your story starts with a spot.</Text>
         <Text style={s.caption}>Open a place from the map to write your first review.</Text>

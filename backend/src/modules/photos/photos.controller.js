@@ -1,10 +1,10 @@
 export function createPhotosController(photos) {
   return {
     async list(req, res) {
-      res.json({ data: await photos.listPhotos(req.params.placeId, req.user.uid, req.query.after) });
+      res.json({ data: await photos.listPhotos(req.params.placeId, req.user.uid) });
     },
     async listMine(req, res) {
-      res.json({ data: await photos.listUserPhotos(req.user, req.query.after) });
+      res.json({ data: await photos.listUserPhotos(req.user.uid) });
     },
     async upload(req, res) {
       res.status(201).json({ data: await photos.uploadPhoto(req.user, req.params.placeId, req.body) });

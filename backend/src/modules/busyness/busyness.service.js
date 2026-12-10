@@ -6,6 +6,25 @@ const HISTORY_DAYS = 30;
 const MIN_HISTORY_REPORTS = 3;
 const MIN_HISTORY_DAYS = 2;
 const REPORT_SCORES = { plenty: 0, few: 1, full: 2 };
+const REPORT_LEVELS = Object.keys(REPORT_SCORES);
+const PROMPT_OUTCOMES = [...REPORT_LEVELS, "not_now", "ignored", "timed_out"];
+
+function createTimeFormatter(timeZone, weekday = "short") {
+  const zone = text(timeZone, "Time zone", 100);
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: zone,
+      weekday,
+      hour: "2-digit",
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+  } catch {
+    throw badRequest("A valid time zone is required.");
+  }
+}
 
 function timeSlot(formatter, timestamp) {
   const parts = Object.fromEntries(
@@ -63,65 +82,20 @@ export function createBusynessService(db, { now = Date.now } = {}) {
   async function savePromptLog(userId, placeId, body = {}) {
     validId(placeId);
     const promptId = text(body.promptId, "Prompt ID", 80);
-    if (!/^[a-zA-Z0-9_-]+$/.test(promptId)) {
-      throw badRequest("A valid prompt ID is required.");
-    }
-    const outcome = body.outcome;
+    const { outcome, elapsedMs, timeoutMs, shownAt, endedAt, timeZone } = body;
+    const shownMs = Date.parse(shownAt);
+    const endedMs = Date.parse(endedAt);
+    const validDurations = Number.isFinite(elapsedMs) && elapsedMs >= 0
+      && Number.isFinite(timeoutMs) && timeoutMs > 0;
+    const validTimestamps = Number.isFinite(shownMs) && Number.isFinite(endedMs);
     if (
-      !["plenty", "few", "full", "not_now", "ignored", "timed_out"].includes(
-        outcome,
-      )
-    )
-      throw badRequest("A valid prompt outcome is required.");
-    const elapsedMs = body.elapsedMs;
-    const timeoutMs = body.timeoutMs;
-    if (
-      !Number.isSafeInteger(elapsedMs) ||
-      elapsedMs < 0 ||
-      elapsedMs > 86400000 ||
-      !Number.isSafeInteger(timeoutMs) ||
-      timeoutMs < 1000 ||
-      timeoutMs > 600000
+      !/^[a-zA-Z0-9_-]+$/.test(promptId) ||
+      !PROMPT_OUTCOMES.includes(outcome) ||
+      !validDurations || !validTimestamps
     ) {
-      throw badRequest("Valid prompt durations in milliseconds are required.");
+      throw badRequest("A valid prompt log is required.");
     }
-    const shownMs =
-      typeof body.shownAt === "string" ? Date.parse(body.shownAt) : NaN;
-    const endedMs =
-      typeof body.endedAt === "string" ? Date.parse(body.endedAt) : NaN;
-    if (
-      !Number.isFinite(shownMs) ||
-      !Number.isFinite(endedMs) ||
-      [shownMs, endedMs].some(
-        (value) =>
-          new Date(value).getUTCFullYear() < 1 ||
-          new Date(value).getUTCFullYear() > 9999,
-      )
-    ) {
-      throw badRequest("Valid prompt timestamps are required.");
-    }
-    const timeZone = text(body.timeZone, "Time zone", 100);
-    let local;
-    try {
-      const formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        weekday: "long",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hourCycle: "h23",
-      });
-      local = Object.fromEntries(
-        formatter
-          .formatToParts(endedMs)
-          .map(({ type, value }) => [type, value]),
-      );
-    } catch {
-      throw badRequest("A valid time zone is required.");
-    }
+    const local = timeSlot(createTimeFormatter(timeZone, "long"), endedMs);
     const unanswered = outcome === "ignored" || outcome === "timed_out";
     const ref = db
       .collection("promptLogs")
@@ -138,7 +112,7 @@ export function createBusynessService(db, { now = Date.now } = {}) {
         timeoutMs,
         shownAt: Timestamp.fromMillis(shownMs),
         endedAt: Timestamp.fromMillis(endedMs),
-        localDate: `${local.year}-${local.month}-${local.day}`,
+        localDate: local.date,
         dayOfWeek: local.weekday,
         createdAt: FieldValue.serverTimestamp(),
       });
@@ -147,6 +121,9 @@ export function createBusynessService(db, { now = Date.now } = {}) {
   }
 
   async function saveBusynessReport({ placeId, placeName, level, userId }) {
+    if (!REPORT_LEVELS.includes(level)) {
+      throw badRequest("level must be plenty, few, or full.");
+    }
     validId(placeId);
     const name = text(placeName, "Place name", 200);
     const place = db.collection("places").doc(placeId);
@@ -171,22 +148,7 @@ export function createBusynessService(db, { now = Date.now } = {}) {
 
   async function findBusyness(placeId, timeZone = "UTC") {
     validId(placeId);
-    let formatter;
-    try {
-      if (typeof timeZone !== "string" || timeZone.length > 100)
-        throw new Error();
-      formatter = new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        weekday: "short",
-        hour: "2-digit",
-        hourCycle: "h23",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      });
-    } catch {
-      throw badRequest("A valid timeZone is required.");
-    }
+    const formatter = createTimeFormatter(timeZone);
 
     const currentTime = now();
     const cutoff = Timestamp.fromMillis(

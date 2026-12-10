@@ -35,17 +35,16 @@ export default function PlaceAccountActions({ placeId,placeName,category,address
   const c=useTheme();
   const s=useMemo(() => makeStyles(c),[c]);
   const filteredReviews=reviews.filter((review) => reviewVisibility==='public'
-    ? (review.visibility??'public')==='public'
+    ? review.visibility==='public'
     :review.isFriend===true);
   const ratings={
-    overall: average(filteredReviews.map(({ ratings,rating }) => ratings
-      ? average(REVIEW_CATEGORIES.map(({ key }) => ratings[key]))
-      :rating??null).filter((value): value is number => value!==null)),
+    overall: average(filteredReviews.map((review) =>
+      REVIEW_CATEGORIES.reduce((sum,{ key }) => sum+review.ratings[key],0)/REVIEW_CATEGORIES.length)),
     categories: REVIEW_CATEGORIES.map(({ key,label }) => ({
-      key,label,value: average(filteredReviews.flatMap((review) => review.ratings? [review.ratings[key]]:[])),
+      key,label,value: average(filteredReviews.map((review) => review.ratings[key])),
     })),
   };
-  const writtenReviews=filteredReviews.filter((review) => (review.notes??review.text??'').trim());
+  const writtenReviews=filteredReviews.filter((review) => review.notes.trim());
   const hasMoreReviews=visibleReviewCount<writtenReviews.length;
 
   const load=useCallback(async () => {
@@ -123,7 +122,7 @@ export default function PlaceAccountActions({ placeId,placeName,category,address
               {review.createdAt&&<Text style={s.caption}>{new Date(review.createdAt).toLocaleDateString()}</Text>}
             </View>
             {review.visibility==='friends'&&<Text style={s.caption}>Friends only</Text>}
-            <Text style={s.noteText}>{review.notes??review.text}</Text>
+            <Text style={s.noteText}>{review.notes}</Text>
           </View>)}
           {writtenReviews.length>2&&<Pressable
             accessibilityRole="button"
