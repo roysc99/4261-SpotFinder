@@ -6,9 +6,7 @@ import type { LocatedPlace } from "@/features/places/api";
 import { getFirebaseAuth } from "@/lib/firebaseAuth";
 import { nearestWithin, type Coords } from "@/lib/geo";
 
-const INITIAL_PROMPT_DELAY_MS = 2 * 60_000;
-const PROMPT_INTERVAL_MS = 60 * 60_000;
-const AT_PLACE_RADIUS_METERS = 100;
+// Dwell time, re-prompt interval and radius come from remote config (feature flags / A/B tests).
 const LOCATION_RETRY_MS = 30_000;
 
 type PromptSchedule = { placeId: string; nextPromptAt: number };
@@ -20,8 +18,8 @@ type PromptScheduleState = {
 
 type Action =
   | { type: "restore"; visit: PromptSchedule | null }
-  | { type: "location"; placeId: string | null; now: number }
-  | { type: "show"; placeId: string; now: number }
+  | { type: "location"; placeId: string | null; now: number; delayMs: number }
+  | { type: "show"; placeId: string; now: number; intervalMs: number }
   | { type: "dismiss"; prompt: ScheduledPrompt }
   | { type: "pause" };
 
@@ -43,7 +41,7 @@ function promptScheduleReducer(
       return {
         visit: {
           placeId: action.placeId,
-          nextPromptAt: action.now + INITIAL_PROMPT_DELAY_MS,
+          nextPromptAt: action.now + action.delayMs,
         },
         prompt: null,
       };
@@ -56,7 +54,7 @@ function promptScheduleReducer(
       return {
         visit: {
           placeId: action.placeId,
-          nextPromptAt: action.now + PROMPT_INTERVAL_MS,
+          nextPromptAt: action.now + action.intervalMs,
         },
         prompt: { placeId: action.placeId, shownAt: action.now },
       };
@@ -96,12 +94,18 @@ export function useBusynessPromptSchedule({
   refreshPosition,
   places,
   placesReady,
+  promptDelayMs,
+  repromptMs,
+  radiusMeters,
 }: {
   position: Coords | null;
   permission: "unknown" | "granted" | "denied";
   refreshPosition: () => Promise<Coords | null>;
   places: LocatedPlace[];
   placesReady: boolean;
+  promptDelayMs: number;
+  repromptMs: number;
+  radiusMeters: number;
 }) {
   const { user } = useAuth();
   const userId = useRef(user?.uid).current;
@@ -190,7 +194,7 @@ export function useBusynessPromptSchedule({
 
   const atPlace =
     position && placesReady
-      ? nearestWithin(position, places, AT_PLACE_RADIUS_METERS)
+      ? nearestWithin(position, places, radiusMeters)
       : null;
   const placeId = atPlace?.id ?? null;
   const canSchedule =
@@ -198,9 +202,9 @@ export function useBusynessPromptSchedule({
 
   useEffect(() => {
     if (canSchedule && position) {
-      dispatch({ type: "location", placeId, now: Date.now() });
+      dispatch({ type: "location", placeId, now: Date.now(), delayMs: promptDelayMs });
     }
-  }, [canSchedule, position, placeId]);
+  }, [canSchedule, position, placeId, promptDelayMs]);
 
   useEffect(() => {
     const visit = state.visit;
@@ -216,13 +220,14 @@ export function useBusynessPromptSchedule({
           const currentPlace = nearestWithin(
             current,
             places,
-            AT_PLACE_RADIUS_METERS,
+            radiusMeters,
           );
           const now = Date.now();
           dispatch({
             type: "location",
             placeId: currentPlace?.id ?? null,
             now,
+            delayMs: promptDelayMs,
           });
           // Re-arm if the timer fired early or the device clock moved backwards.
           if (currentPlace?.id === visit.placeId && now < visit.nextPromptAt) {
@@ -232,7 +237,7 @@ export function useBusynessPromptSchedule({
             );
             return;
           }
-          dispatch({ type: "show", placeId: visit.placeId, now });
+          dispatch({ type: "show", placeId: visit.placeId, now, intervalMs: repromptMs });
           return;
         }
       } catch (error) {
@@ -252,7 +257,7 @@ export function useBusynessPromptSchedule({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [canSchedule, state.visit, places, refreshPosition]);
+  }, [canSchedule, state.visit, places, refreshPosition, radiusMeters, promptDelayMs, repromptMs]);
 
   const prompt = state.prompt;
   return {
