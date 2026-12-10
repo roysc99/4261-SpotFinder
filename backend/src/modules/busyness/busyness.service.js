@@ -1,7 +1,7 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { badRequest, text, validId } from "../../utils/validation.js";
 
-const EXPIRATION_CUTOFF = 60;
+export const EXPIRATION_CUTOFF = 60;
 const HISTORY_DAYS = 30;
 const MIN_HISTORY_REPORTS = 3;
 const MIN_HISTORY_DAYS = 2;
@@ -60,7 +60,7 @@ function summarize(reports, currentTime) {
 }
 
 export function createBusynessService(db, { now = Date.now } = {}) {
-  async function savePromptLog(userId, placeId, body = {}) {
+  async function savePromptLog(userId, placeId, body = {}, experiment = null) {
     validId(placeId);
     const promptId = text(body.promptId, "Prompt ID", 80);
     if (!/^[a-zA-Z0-9_-]+$/.test(promptId)) {
@@ -126,9 +126,12 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     const ref = db
       .collection("promptLogs")
       .doc(`${userId}_${promptId}_${endedMs}`);
+    let created = false;
     await db.runTransaction(async (transaction) => {
+      created = false;
       const existing = await transaction.get(ref);
       if (existing.exists) return;
+      created = true;
       transaction.create(ref, {
         userId,
         placeId,
@@ -140,10 +143,27 @@ export function createBusynessService(db, { now = Date.now } = {}) {
         endedAt: Timestamp.fromMillis(endedMs),
         localDate: `${local.year}-${local.month}-${local.day}`,
         dayOfWeek: local.weekday,
+        localHour: Number(local.hour),
+        ...(experiment ? { variants: experiment.variants, promptDelayMs: experiment.promptDelayMs } : {}),
         createdAt: FieldValue.serverTimestamp(),
       });
     });
-    return { id: ref.id };
+    return {
+      id: ref.id,
+      created,
+      log: {
+        placeId,
+        outcome,
+        responseTimeMs: unanswered ? null : elapsedMs,
+        timeVisibleMs: elapsedMs,
+        timeoutMs,
+        shownAt: new Date(shownMs).toISOString(),
+        endedAt: new Date(endedMs).toISOString(),
+        localHour: Number(local.hour),
+        dayOfWeek: local.weekday,
+        promptDelayMs: experiment?.promptDelayMs ?? null,
+      },
+    };
   }
 
   async function saveBusynessReport({ placeId, placeName, level, userId }) {
@@ -166,10 +186,10 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     );
     await batch.commit();
 
-    return { id: report.id, placeId, level, userId };
+    return { id: report.id, placeId, placeName: name, level, userId };
   }
 
-  async function findBusyness(placeId, timeZone = "UTC") {
+  async function findBusyness(placeId, timeZone = "UTC", { expirationMinutes = EXPIRATION_CUTOFF } = {}) {
     validId(placeId);
     let formatter;
     try {
@@ -190,7 +210,7 @@ export function createBusynessService(db, { now = Date.now } = {}) {
 
     const currentTime = now();
     const cutoff = Timestamp.fromMillis(
-      currentTime - EXPIRATION_CUTOFF * 60 * 1000,
+      currentTime - expirationMinutes * 60 * 1000,
     );
     const reports = db
       .collection("places")
@@ -237,5 +257,45 @@ export function createBusynessService(db, { now = Date.now } = {}) {
     };
   }
 
-  return { saveBusynessReport, findBusyness, savePromptLog };
+  /**
+   * Ops view of every cafe with recent reports: the live level under each requested
+   * expiration window (so A/B arms can be compared side by side) plus the raw reports.
+   */
+  async function findCapacity({ windows = [EXPIRATION_CUTOFF], lookbackMinutes = 180, limit = 150 } = {}) {
+    const currentTime = now();
+    const lookback = Math.max(lookbackMinutes, ...windows);
+    const since = Timestamp.fromMillis(currentTime - lookback * 60 * 1000);
+    const places = await db.collection("places").limit(limit).get();
+    const results = await Promise.all(
+      places.docs.map(async (place) => {
+        const snapshot = await place.ref
+          .collection("busynessReports")
+          .where("createdAt", ">=", since)
+          .get();
+        const reports = readReports(snapshot).sort((a, b) => b.reportedAt - a.reportedAt);
+        const live = {};
+        for (const window of windows) {
+          const cutoff = currentTime - window * 60 * 1000;
+          live[window] = summarize(
+            reports.filter((report) => report.reportedAt >= cutoff && report.reportedAt <= currentTime),
+            currentTime,
+          );
+        }
+        return {
+          placeId: place.id,
+          placeName: place.data().placeName ?? place.id,
+          live,
+          reports: reports.map(({ level, reportedAt }) => ({ level, at: new Date(reportedAt).toISOString() })),
+        };
+      }),
+    );
+    return {
+      generatedAt: new Date(currentTime).toISOString(),
+      windows,
+      lookbackMinutes: lookback,
+      places: results,
+    };
+  }
+
+  return { saveBusynessReport, findBusyness, savePromptLog, findCapacity };
 }
