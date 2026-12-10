@@ -129,7 +129,11 @@ export function Dashboard() {
   );
   const status = useOpsStream(onEvent);
 
-  const summary = useMemo(() => summarizePrompts(prompts.data?.rows ?? []), [prompts.data]);
+  // After a range switch the previous range's data is still in state; treat it as loading
+  // rather than showing it under the new range's label.
+  const promptsData = prompts.data?.days === days ? prompts.data : null;
+  const metricsData = metrics.data?.windowMinutes === minutes ? metrics.data : null;
+  const summary = useMemo(() => summarizePrompts(promptsData?.rows ?? []), [promptsData]);
   const reportsLastHour = useMemo(
     () =>
       (capacity.data?.places ?? []).reduce(
@@ -138,10 +142,10 @@ export function Dashboard() {
       ),
     [capacity.data, now],
   );
-  const liveCafes = (capacity.data?.places ?? []).filter(
+  const livePlaces = (capacity.data?.places ?? []).filter(
     (p) => p.live[String(capacity.data?.defaultWindow ?? 60)]?.level !== "unknown",
   ).length;
-  const totals = metrics.data?.totals;
+  const totals = metricsData?.totals;
   const rangeLabel = days === 1 ? "last 24 h" : `last ${days} days`;
 
   return (
@@ -149,7 +153,7 @@ export function Dashboard() {
       <header className="topbar">
         <div>
           <h1>SpotFinder Ops</h1>
-          <div className="topbar-sub">Midtown cafe seating, prompt usability, API health and rollout controls</div>
+          <div className="topbar-sub">Seat capacity, prompt usability, API health and rollout controls</div>
         </div>
         <div className="status" role="status">
           <span className={`dot ${status === "live" ? "live" : status === "reconnecting" ? "down" : ""}`} />
@@ -159,21 +163,39 @@ export function Dashboard() {
       </header>
 
       <div className="tiles">
-        <Tile label="Seat reports, last hour" value={String(reportsLastHour)} note={`${liveCafes} cafes with live data`} />
-        <Tile label={`Prompts shown, ${rangeLabel}`} value={String(summary.shown)} note={`${summary.users} people`} />
+        <Tile
+          label="Seat reports, last hour"
+          loading={!capacity.data && !capacity.error}
+          value={String(reportsLastHour)}
+          note={`${livePlaces} places with live data`}
+        />
+        <Tile
+          label={`Prompts shown, ${rangeLabel}`}
+          loading={!promptsData && !prompts.error}
+          value={String(summary.shown)}
+          note={`${summary.users} people`}
+        />
         <Tile
           label="Prompt answer rate"
+          loading={!promptsData && !prompts.error}
           value={pct(summary.answerRate)}
           note={`${summary.notNow} not now · ${summary.ignored + summary.timedOut} ignored`}
         />
-        <Tile label="Median time to answer" value={seconds(summary.medianResponseMs)} note="from card shown to tap" />
         <Tile
+          label="Median time to answer"
+          loading={!promptsData && !prompts.error}
+          value={seconds(summary.medianResponseMs)}
+          note="from card shown to tap"
+        />
+        <Tile
+          loading={!metricsData && !metrics.error}
           label={`API p95 latency, ${minutes === 60 ? "1 h" : minutes === 360 ? "6 h" : "24 h"}`}
           value={millis(totals?.p95 ?? null)}
           note={`${totals?.count ?? 0} requests · p50 ${millis(totals?.p50 ?? null)}`}
         />
         <Tile
           label="API server error rate"
+          loading={!metricsData && !metrics.error}
           value={pct(totals && totals.count ? totals.serverErrors / totals.count : null, 1)}
           note={`${totals?.serverErrors ?? 0} 5xx · ${totals?.clientErrors ?? 0} 4xx`}
         />
@@ -182,9 +204,9 @@ export function Dashboard() {
       <div className="grid">
         <div className="stack">
           <CapacityBoard capacity={capacity.data} error={capacity.error} flashes={flashes} now={now} />
-          <PromptTelemetry prompts={prompts.data} error={prompts.error} days={days} setDays={setDays} now={now} />
-          <Experiments prompts={prompts.data} flags={flags.data?.flags ?? null} />
-          <Performance metrics={metrics.data} error={metrics.error} minutes={minutes} setMinutes={setMinutes} />
+          <PromptTelemetry prompts={promptsData} error={prompts.error} days={days} setDays={setDays} now={now} />
+          <Experiments prompts={promptsData} flags={flags.data?.flags ?? null} />
+          <Performance metrics={metricsData} error={metrics.error} minutes={minutes} setMinutes={setMinutes} />
         </div>
         <div className="stack">
           <ActivityFeed items={feed} />
@@ -202,12 +224,22 @@ export function Dashboard() {
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+function Tile({ label, value, note, loading }: { label: string; value: string; note?: string; loading?: boolean }) {
+  // Until data arrives show a placeholder, not a "0" that reads as real zero activity.
   return (
-    <div className="tile">
+    <div className="tile" aria-busy={loading || undefined}>
       <div className="tile-label">{label}</div>
-      <div className="tile-value">{value}</div>
-      {note && <div className="tile-note">{note}</div>}
+      {loading ? (
+        <>
+          <div className="skeleton skeleton-value" />
+          <div className="skeleton skeleton-note" />
+        </>
+      ) : (
+        <>
+          <div className="tile-value">{value}</div>
+          {note && <div className="tile-note">{note}</div>}
+        </>
+      )}
     </div>
   );
 }

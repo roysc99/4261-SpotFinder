@@ -2,7 +2,8 @@
 
 import { useMemo } from "react";
 import { ColumnChart, type Column, type Series } from "./charts/ColumnChart";
-import { pct, seconds } from "@/lib/format";
+import { SkeletonRows } from "./Skeleton";
+import { ago, pct, seconds } from "@/lib/format";
 import { isAnswer, summarizePrompts } from "@/lib/stats";
 import type { PromptRow, Prompts } from "@/lib/types";
 
@@ -96,6 +97,17 @@ export function PromptTelemetry({
       .sort((a, b) => b.shown - a.shown);
   }, [rows]);
 
+  const empty = !!prompts && rows.length === 0;
+  const lastAt = prompts?.lastPromptAt ? Date.parse(prompts.lastPromptAt) : null;
+  // Smallest range that would include the most recent prompt, so the button lands on real data.
+  const rangeWithData =
+    prompts?.lastPromptAt === undefined
+      ? [7, 30].find((d) => d > days) ?? null // older backend: just offer the next longer range
+      : lastAt == null
+        ? null
+        : [7, 30].find((d) => d > days && now - lastAt <= d * 86_400_000) ?? null;
+  const rangeName = (d: number) => (d === 1 ? "24 hours" : `${d} days`);
+
   return (
     <section className="card" aria-labelledby="prompts-title">
       <div className="card-head">
@@ -115,6 +127,30 @@ export function PromptTelemetry({
         </div>
       </div>
       {error && <div className="error">{error}</div>}
+      {empty ? (
+        <div className="empty-panel" role="status">
+          <strong>No prompts in the last {rangeName(days)}</strong>
+          <span className="muted">
+            {prompts!.lastPromptAt === undefined
+              ? "Try a longer range."
+              : lastAt == null
+              ? "No seating prompts have been logged yet."
+              : `The most recent one was shown ${ago(prompts!.lastPromptAt, now)}, on ${new Date(lastAt).toLocaleString([], {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}.`}
+          </span>
+          {rangeWithData && (
+            <button className="btn" onClick={() => setDays(rangeWithData)}>
+              Show last {rangeName(rangeWithData)}
+            </button>
+          )}
+        </div>
+      ) : (
+      <>
       <div className="split">
         <div>
           <h3>Prompt outcomes {days === 1 ? "by hour" : "by day"}</h3>
@@ -130,6 +166,7 @@ export function PromptTelemetry({
             data={outcomes}
             series={OUTCOME_SERIES}
             ariaLabel="Stacked prompt outcomes over time"
+            loading={!prompts && !error}
             format={(v) => `${Math.round(v)}`}
           />
         </div>
@@ -142,19 +179,20 @@ export function PromptTelemetry({
             data={responses}
             series={[{ key: "n", label: "Answers", color: "var(--series-1)" }]}
             ariaLabel="Distribution of prompt response times"
+            loading={!prompts && !error}
             format={(v) => `${Math.round(v)}`}
           />
         </div>
       </div>
-      <h3 style={{ marginTop: 14 }}>By cafe</h3>
-      {byPlace.length === 0 ? (
-        <div className="empty">No prompts in this range.</div>
+      <h3 style={{ marginTop: 14 }}>By place</h3>
+      {!prompts ? (
+        error ? null : <SkeletonRows />
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap scroll-box">
           <table>
             <thead>
               <tr>
-                <th>Cafe</th>
+                <th>Place</th>
                 <th className="num">Shown</th>
                 <th className="num">Answer rate</th>
                 <th className="num">Not now</th>
@@ -164,7 +202,7 @@ export function PromptTelemetry({
               </tr>
             </thead>
             <tbody>
-              {byPlace.slice(0, 15).map((place) => (
+              {byPlace.map((place) => (
                 <tr key={place.placeId}>
                   <td>{place.name}</td>
                   <td className="num">{place.shown}</td>
@@ -178,6 +216,8 @@ export function PromptTelemetry({
             </tbody>
           </table>
         </div>
+      )}
+      </>
       )}
     </section>
   );

@@ -13,6 +13,7 @@ export function LineChart({
   height = 200,
   format = (v: number) => compact(v),
   ariaLabel,
+  loading = false,
 }: {
   points: { x: string; tooltipTitle: string; value: number | null }[];
   color: string;
@@ -20,6 +21,7 @@ export function LineChart({
   height?: number;
   format?: (value: number) => string;
   ariaLabel: string;
+  loading?: boolean;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
@@ -51,8 +53,9 @@ export function LineChart({
   const hovered = hover === null ? null : points[hover];
 
   return (
-    <div ref={ref} className="chart" style={{ height }}>
-      {width > 0 && (
+    <div ref={ref} className="chart" style={{ height }} aria-busy={loading || undefined}>
+      {loading && <div className="skeleton skeleton-chart" />}
+      {!loading && width > 0 && (
         <svg
           width={width}
           height={height}
