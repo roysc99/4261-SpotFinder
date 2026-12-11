@@ -9,7 +9,9 @@ import { nearestWithin, type Coords } from "@/lib/geo";
 // Dwell time, re-prompt interval and radius come from remote config (feature flags / A/B tests).
 const LOCATION_RETRY_MS = 30_000;
 
-type PromptSchedule = { placeId: string; nextPromptAt: number };
+// Store facts (when the visit began, when we last asked), not a computed deadline, so a
+// dwell or re-prompt change from the ops dashboard applies to a visit already in progress.
+type PromptSchedule = { placeId: string; arrivedAt: number; lastShownAt: number | null };
 type ScheduledPrompt = { placeId: string; shownAt: number };
 type PromptScheduleState = {
   visit: PromptSchedule | null;
@@ -18,10 +20,24 @@ type PromptScheduleState = {
 
 type Action =
   | { type: "restore"; visit: PromptSchedule | null }
-  | { type: "location"; placeId: string | null; now: number; delayMs: number }
-  | { type: "show"; placeId: string; now: number; intervalMs: number }
+  | { type: "location"; placeId: string | null; now: number }
+  | { type: "show"; placeId: string; now: number; delayMs: number; intervalMs: number }
   | { type: "dismiss"; prompt: ScheduledPrompt }
   | { type: "pause" };
+
+function nextPromptAt(visit: PromptSchedule, delayMs: number, intervalMs: number) {
+  return visit.lastShownAt === null ? visit.arrivedAt + delayMs : visit.lastShownAt + intervalMs;
+}
+
+function isPromptSchedule(value: unknown): value is PromptSchedule {
+  const v = value as PromptSchedule | null;
+  return (
+    !!v &&
+    typeof v.placeId === "string" &&
+    Number.isFinite(v.arrivedAt) &&
+    (v.lastShownAt === null || Number.isFinite(v.lastShownAt))
+  );
+}
 
 const emptyPromptSchedule: PromptScheduleState = {
   visit: null,
@@ -39,23 +55,17 @@ function promptScheduleReducer(
       if (action.placeId === state.visit?.placeId) return state;
       if (!action.placeId) return state.visit ? emptyPromptSchedule : state;
       return {
-        visit: {
-          placeId: action.placeId,
-          nextPromptAt: action.now + action.delayMs,
-        },
+        visit: { placeId: action.placeId, arrivedAt: action.now, lastShownAt: null },
         prompt: null,
       };
     case "show":
       if (
         state.visit?.placeId !== action.placeId ||
-        action.now < state.visit.nextPromptAt
+        action.now < nextPromptAt(state.visit, action.delayMs, action.intervalMs)
       )
         return state;
       return {
-        visit: {
-          placeId: action.placeId,
-          nextPromptAt: action.now + action.intervalMs,
-        },
+        visit: { ...state.visit, lastShownAt: action.now },
         prompt: { placeId: action.placeId, shownAt: action.now },
       };
     case "dismiss":
@@ -71,7 +81,9 @@ function promptScheduleReducer(
   }
 }
 
-const storageKey = (userId: string) => `spotfinder:promptSchedule:v1:${userId}`;
+// v2 changed the stored shape; v1 entries (a fixed deadline) are discarded on restore.
+const storageKey = (userId: string) => `spotfinder:promptSchedule:v2:${userId}`;
+const legacyStorageKey = (userId: string) => `spotfinder:promptSchedule:v1:${userId}`;
 let writes: Promise<void> = Promise.resolve();
 
 function savePromptSchedule(userId: string, visit: PromptSchedule | null) {
@@ -125,7 +137,9 @@ export function useBusynessPromptSchedule({
     void writes
       .then(() => AsyncStorage.getItem(storageKey(userId)))
       .then((saved) => {
-        const visit = saved ? (JSON.parse(saved) as PromptSchedule) : null;
+        void AsyncStorage.removeItem(legacyStorageKey(userId)).catch(() => {});
+        const parsed: unknown = saved ? JSON.parse(saved) : null;
+        const visit = isPromptSchedule(parsed) ? parsed : null;
         if (!cancelled) dispatch({ type: "restore", visit });
       })
       .catch((error) => {
@@ -202,13 +216,16 @@ export function useBusynessPromptSchedule({
 
   useEffect(() => {
     if (canSchedule && position) {
-      dispatch({ type: "location", placeId, now: Date.now(), delayMs: promptDelayMs });
+      dispatch({ type: "location", placeId, now: Date.now() });
     }
-  }, [canSchedule, position, placeId, promptDelayMs]);
+  }, [canSchedule, position, placeId]);
+
+  // Recomputed from the current flags on every render, so a config refresh moves the deadline.
+  const dueAt = state.visit ? nextPromptAt(state.visit, promptDelayMs, repromptMs) : null;
 
   useEffect(() => {
     const visit = state.visit;
-    if (!canSchedule || !visit) return;
+    if (!canSchedule || !visit || dueAt === null) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const checkDuePrompt = async () => {
@@ -227,17 +244,19 @@ export function useBusynessPromptSchedule({
             type: "location",
             placeId: currentPlace?.id ?? null,
             now,
-            delayMs: promptDelayMs,
           });
           // Re-arm if the timer fired early or the device clock moved backwards.
-          if (currentPlace?.id === visit.placeId && now < visit.nextPromptAt) {
-            timer = setTimeout(
-              () => void checkDuePrompt(),
-              visit.nextPromptAt - now,
-            );
+          if (currentPlace?.id === visit.placeId && now < dueAt) {
+            timer = setTimeout(() => void checkDuePrompt(), dueAt - now);
             return;
           }
-          dispatch({ type: "show", placeId: visit.placeId, now, intervalMs: repromptMs });
+          dispatch({
+            type: "show",
+            placeId: visit.placeId,
+            now,
+            delayMs: promptDelayMs,
+            intervalMs: repromptMs,
+          });
           return;
         }
       } catch (error) {
@@ -251,13 +270,13 @@ export function useBusynessPromptSchedule({
     };
     timer = setTimeout(
       () => void checkDuePrompt(),
-      Math.max(0, visit.nextPromptAt - Date.now()),
+      Math.max(0, dueAt - Date.now()),
     );
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [canSchedule, state.visit, places, refreshPosition, radiusMeters, promptDelayMs, repromptMs]);
+  }, [canSchedule, state.visit, dueAt, places, refreshPosition, radiusMeters, promptDelayMs, repromptMs]);
 
   const prompt = state.prompt;
   return {
