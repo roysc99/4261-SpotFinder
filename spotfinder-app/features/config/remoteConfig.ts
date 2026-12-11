@@ -26,7 +26,7 @@ export const DEFAULT_CONFIG: RemoteConfig = {
   variants: {},
 };
 
-const REFRESH_MS = 2 * 60_000;
+const REFRESH_MS = 60_000;
 const storageKey = (uid: string) => `spotfinder:remoteConfig:v1:${uid}`;
 
 let current: RemoteConfig = DEFAULT_CONFIG;
