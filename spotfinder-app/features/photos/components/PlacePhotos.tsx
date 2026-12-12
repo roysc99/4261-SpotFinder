@@ -1,6 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Linking, Modal, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccountButton } from '@/components/AccountControls';
 import { Text, View } from '@/components/Themed';
@@ -25,7 +25,6 @@ function PhotoThumbnail({ photo, placeName, onPress, styles: s }: {
           <Image source={{ uri: photo.imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" onError={() => setFailed(true)} />
         )}
       </View>
-      <Text numberOfLines={1} style={s.caption}>{photo.authorName}</Text>
     </Pressable>
   );
 }
@@ -53,6 +52,7 @@ export default function PlacePhotos({ placeId, placeName }: {
   const s = useMemo(() => makeStyles(c), [c]);
   const selectedIndex = photos.findIndex(({ id }) => id === selectedId);
   const selected = photos[selectedIndex];
+  const selectedMapsUrl = selected?.googleMapsUri;
   const modalVisible = !!pendingPhoto || !!selected;
   const working = operation !== null;
 
@@ -74,6 +74,14 @@ export default function PlacePhotos({ placeId, placeName }: {
     setImageFailed(false);
     setConfirmDelete(false);
     setActionError(null);
+  };
+
+  const openCredit = async (url: string) => {
+    try {
+      await Linking.openURL(url);
+    } catch {
+      if (mounted.current) setActionError('Could not open Google Maps. Please try again.');
+    }
   };
 
   const choosePhoto = async () => {
@@ -228,7 +236,25 @@ export default function PlacePhotos({ placeId, placeName }: {
               <Text style={s.caption}>Your photo will be visible to other SpotFinder members.</Text>
               <AccountButton title={uploading ? 'Uploading…' : 'Upload photo'} busy={uploading} disabled={imageFailed} onPress={() => void submitPhoto()} />
             </> : selected ? <>
-              <Text style={s.author}>{selected.authorName}</Text>
+              {selected.source === 'google' ? <>
+                <Text style={s.googleCredit}>Google Maps</Text>
+                {selected.authorAttributions?.map((author, index) => (
+                  <Pressable
+                    key={`${author.displayName}:${index}`}
+                    accessibilityRole="link"
+                    accessibilityLabel={`View ${author.displayName} on Google Maps`}
+                    disabled={!author.uri}
+                    onPress={() => author.uri && void openCredit(author.uri)}
+                    style={s.attribution}
+                  >
+                    {author.photoUri && <Image source={{ uri: author.photoUri }} style={s.authorAvatar} />}
+                    <Text style={[s.author, author.uri ? s.link : undefined]}>{author.displayName}</Text>
+                  </Pressable>
+                ))}
+                {selectedMapsUrl && <Pressable accessibilityRole="link" onPress={() => void openCredit(selectedMapsUrl)} style={s.textButton}>
+                  <Text style={s.link}>View photo on Google Maps</Text>
+                </Pressable>}
+              </> : <Text style={s.author}>{selected.authorName}</Text>}
               {selected.createdAt && <Text style={s.caption}>{new Date(selected.createdAt).toLocaleDateString()}</Text>}
               {confirmDelete ? <>
                 <Text style={s.error}>Delete this photo?</Text>
@@ -275,13 +301,16 @@ const makeStyles = (c: Palette) => StyleSheet.create({
   addButton: { minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm, borderWidth: 1, borderColor: c.tint, flexDirection: 'row', alignItems: 'center', gap: 6 },
   link: { color: c.tint, fontSize: 13, fontWeight: '600' },
   caption: { color: c.muted, fontSize: 12, lineHeight: 17 },
+  googleCredit: { alignSelf: 'flex-start', color: '#1F1F1F', backgroundColor: '#FFFFFF', fontSize: 12, fontWeight: '400', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  attribution: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  authorAvatar: { width: 32, height: 32, borderRadius: 16 },
   error: { color: c.danger, fontSize: 13, lineHeight: 19 },
   loading: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, backgroundColor: 'transparent' },
   message: { gap: 8, backgroundColor: 'transparent' },
   empty: { padding: 20, gap: 6, alignItems: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: c.border, borderRadius: radius.sm, backgroundColor: 'transparent' },
   emptyTitle: { fontFamily: fonts.serifRegular, fontSize: 16 },
   photoList: { gap: 10, paddingBottom: 4 },
-  thumbnailButton: { width: 160, gap: 5 },
+  thumbnailButton: { width: 160 },
   thumbnail: { height: 120, borderRadius: radius.sm, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: c.chip },
   modal: { flex: 1, gap: 12, backgroundColor: c.background },
   modalTitle: { flex: 1 },

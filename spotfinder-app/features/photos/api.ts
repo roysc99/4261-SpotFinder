@@ -4,13 +4,16 @@ export type PlacePhoto = {
   id: string;
   placeId: string;
   placeName?: string;
-  userId: string;
+  userId: string | null;
   authorName: string;
   imageUrl: string;
   width: number;
   height: number;
   createdAt: string | null;
   canDelete: boolean;
+  source?: 'google';
+  authorAttributions?: { displayName: string; uri?: string; photoUri?: string }[];
+  googleMapsUri?: string | null;
 };
 
 export type PhotoInput = { imageBase64: string; width: number; height: number; placeName: string };

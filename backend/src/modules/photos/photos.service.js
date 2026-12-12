@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getDownloadURL } from 'firebase-admin/storage';
 import { serialize } from '../../utils/firestore.js';
 import { badRequest, text, validId } from '../../utils/validation.js';
+import { queryPlacePhotos } from '../../integrations/google/google.client.js';
 
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const FRAME_MARKERS = new Set([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf]);
@@ -64,8 +65,14 @@ export function createPhotosService(db, users, getBucket, downloadUrl = getDownl
 
   async function listPhotos(placeId, viewerId) {
     validId(placeId);
-    const snapshot = await collection(placeId).orderBy('createdAt', 'desc').get();
-    return snapshot.docs.map((doc) => present(doc, viewerId));
+    const [snapshot, googlePhotos] = await Promise.all([
+      collection(placeId).orderBy('createdAt', 'desc').get(),
+      queryPlacePhotos(placeId).catch((error) => {
+        console.warn('Could not load Google Places photos.', error);
+        return [];
+      }),
+    ]);
+    return [...snapshot.docs.map((doc) => present(doc, viewerId)), ...googlePhotos];
   }
 
   async function listUserPhotos(userId) {
