@@ -11,10 +11,6 @@ async function clientConfig(uid) {
   return resolveClientConfig(uid, await flagsService.getFlags());
 }
 
-async function clientConfig(uid) {
-  return resolveClientConfig(uid, await flagsService.getFlags());
-}
-
 export async function logBusynessPrompt(req, res) {
   const config = await clientConfig(req.user.uid);
   const result = await savePromptLog(req.user.uid, req.params.placeId, req.body ?? {}, config);
